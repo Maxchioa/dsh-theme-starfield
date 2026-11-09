@@ -196,6 +196,46 @@
   }
   ._Sb_brandName em { font-style: normal; font-size: 10px; letter-spacing: .18em; opacity: .82; }
 
+  /* ------------------------------------------------------------------------
+     A tool card, copied from DSH's own pattern (dsh-client-ui-deliverables):
+
+       .Card { --changes-fill: var(--dsw-static-neutral-50) }
+       body[data-ds-dark-theme] .Card { --changes-fill: var(--dsw-static-neutral-850) }
+       .Header { background: var(--changes-fill) }
+
+     This is the surface a token theme cannot reach through the alias layer, and
+     the one that came out near-white (#F8F8F8) in the running app. It belongs in
+     the harness precisely because the harness would otherwise never show it.
+     ------------------------------------------------------------------------ */
+  ._Tc_card {
+    --changes-fill: var(--dsw-static-neutral-50);
+    --changes-hover: var(--dsw-static-neutral-100);
+    background: var(--dsw-alias-bg-layer-1);
+    border: .5px solid var(--dsw-alias-border-l2);
+    border-radius: var(--dsw-radius-lg, 4px);
+    overflow: hidden;
+  }
+  body[data-ds-dark-theme] ._Tc_card {
+    --changes-fill: var(--dsw-static-neutral-850);
+    --changes-hover: var(--dsw-static-neutral-800);
+  }
+  ._Tc_header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--changes-fill);
+    padding: 10px 12px;
+    height: 40px;
+    box-sizing: border-box;
+  }
+  ._Tc_title { font-size: 11px; letter-spacing: .04em; color: var(--dsw-alias-label-primary); }
+  ._Tc_counts { font-family: var(--ds-font-family-code, monospace); font-size: 11px; color: var(--dsw-alias-label-tertiary); }
+  ._Tc_body { padding: 12px 14px; display: grid; gap: 4px; }
+  ._Tc_row { display: flex; justify-content: space-between; gap: 12px; font-size: 11.5px; color: var(--dsw-alias-label-secondary); }
+  ._Tc_row b { color: var(--dsw-alias-state-success-primary); font-weight: 400; }
+  ._Tc_add { color: var(--dsw-alias-state-success-primary); }
+  ._Tc_del { color: var(--dsw-alias-state-error-primary); }
+
   /* toast + tooltip: the stencil-plate grammar */
   ._Demo_row { position: absolute; right: 26px; top: 22px; display: flex; gap: 10px; align-items: center; z-index: 3; }
   ._Demo_toast {
@@ -259,6 +299,20 @@
 node _tools/field-app.test.js
 node _tools/boot.test.js</code></pre>
               <p>The primary block is the JUMP grammar: a solid block that inverts against the surface, dark ink on the light dark-mode block and light ink on the dark one. <a href="#">A route-coloured link</a> reads as a route.</p>
+
+              <!-- the component-static pattern: header strip from --changes-fill -->
+              <div class="_Tc_card" style="margin:16px 0">
+                <div class="_Tc_header">
+                  <span class="_Tc_title">EDITED 8 FILES</span>
+                  <span class="_Tc_counts"><span class="_Tc_add">+279</span> <span class="_Tc_del">-36</span></span>
+                </div>
+                <div class="_Tc_body">
+                  <div class="_Tc_row"><span>src/palette.js</span><span class="_Tc_add">+96</span></div>
+                  <div class="_Tc_row"><span>src/field.js</span><span class="_Tc_add">+31</span></div>
+                  <div class="_Tc_row"><span>_tools/harness.html</span><span class="_Tc_del">-6</span></div>
+                </div>
+              </div>
+
               <div class="_Sx_card" style="padding:12px 14px;margin:16px 0">
                 <div class="_Tl_row" style="font-family:inherit;color:var(--dsw-alias-label-secondary)"><span>settings-card-fill / stroke</span><b style="color:var(--dsw-alias-state-success-primary)">ok</b></div>
                 <div class="_Tl_row" style="font-family:inherit;color:var(--dsw-alias-label-secondary)"><span>bg-layer-2</span><b style="color:var(--dsw-alias-label-tertiary)">raised</b></div>
@@ -358,6 +412,19 @@ node _tools/boot.test.js</code></pre>
       'body::before{animation-delay:' + (350 - freezeAt) + 'ms!important;animation-play-state:paused!important}';
     document.head.appendChild(freeze);
     document.documentElement.removeAttribute('data-sf-live');
+
+    // The client half also runs here, and its readiness timer is
+    // `max(0, 1800 - performance.now())`. Under `--virtual-time-budget` that clock
+    // can already be past 1800ms, so the flag lands immediately and the ready-state
+    // rules hide exactly the two things this tab is meant to show. Keep the
+    // document un-ready for the duration of the capture.
+    if (typeof MutationObserver === 'function') {
+      new MutationObserver(function () {
+        if (document.documentElement.hasAttribute('data-sf-live')) {
+          document.documentElement.removeAttribute('data-sf-live');
+        }
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-sf-live'] });
+    }
   } else {
     // the readiness flag the client half sets once the sweep has finished.
     //

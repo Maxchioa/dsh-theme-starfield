@@ -130,5 +130,7 @@
   --sf-grid:     rgba(52, 58, 68, 0.16);
   --sf-vignette: rgba(74, 78, 90, 0.26);
   --sf-paper-1:  #C7C8D3;
-  --sf-paper-2:  #B1B3C1;
+  /* Flat stock, not a sky: #B1B3C1 here read as an overcast band once the sheet
+     filled a window. Kept ~7 values under paper-1. */
+  --sf-paper-2:  #C0C1CE;
 }

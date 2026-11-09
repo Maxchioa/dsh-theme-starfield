@@ -448,14 +448,16 @@ function createStarfield(canvas, options) {
     ctx2d.fillRect(0, 0, state.width, state.height);
 
     if (isLight()) {
-      // Printed paper: a flat wash with no light source, and a bezel edge. The
-      // wash fades out rather than ending on a rect — a hard alpha edge reads as
-      // a band across the page at 42% of the viewport height.
-      var wash = ctx2d.createLinearGradient(0, 0, 0, state.height * 0.62);
-      wash.addColorStop(0, 'rgba(255, 255, 255, 0.20)');
-      wash.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx2d.fillStyle = wash;
-      ctx2d.fillRect(0, 0, state.width, state.height * 0.62);
+      // Printed paper: a flat sheet with a faint sheen from above and a bezel
+      // edge, no light source. The sheen is 6% and fades out by mid-page — the
+      // first cut washed white over 62% of the height, which on a 1600px window
+      // put a bright band across the middle of the sheet and read as overcast
+      // rather than as stock.
+      var sheen = ctx2d.createLinearGradient(0, 0, 0, state.height * 0.46);
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+      sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx2d.fillStyle = sheen;
+      ctx2d.fillRect(0, 0, state.width, state.height * 0.46);
       ctx2d.strokeStyle = 'rgba(52, 56, 66, 0.34)';
       ctx2d.lineWidth = 2;
       ctx2d.strokeRect(1, 1, state.width - 2, state.height - 2);

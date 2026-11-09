@@ -54,9 +54,85 @@ console.log('  aliases: ' + aliases.length + ' shipped, ' + mappedAliases.length
 // deliberate exception is the code font family: the shipped sheets read it as
 // `--ds-font-family-code` (no `w`), so a theme that wants Cascadia Mono has to
 // occupy that exact name.
-const known = new Set(inventory);
+//
+// `tokens.txt` is the curated inventory; the recovered table is the complete set
+// the sheets actually declare, and it is the authority here — a step that exists
+// in one and not the other is exactly how four invented static steps slipped into
+// the ladder the first time.
+const recoveredPath = path.join(root, '_reference', 'token-values.json');
+const recovered = fs.existsSync(recoveredPath)
+  ? new Set(JSON.parse(fs.readFileSync(recoveredPath, 'utf8')).tokens.map((t) => t.token))
+  : new Set();
+const known = new Set([...inventory, ...recovered]);
 const invented = entries.map(([n]) => n).filter((n) => !known.has(n) && !KNOWN_EXTRAS.has(n));
 ok('no mapped token is outside the shipped inventory', invented.length === 0, invented.join('\n     '));
+
+/* ------------------------------------------------- 2b. the static ladders */
+section('static ladders');
+const palette = require(path.join(root, 'src', 'palette.js'));
+const ladder = palette.buildStaticLadder();
+
+// Every *shipped* step of both ladders, derived from the recovered table rather
+// than from the ladder's own list, so the test can disagree with the source.
+const shippedSteps = [...recovered].filter((t) => /^--dsw-static-neutral(-bluish)?-\d+$/.test(t));
+const missingSteps = shippedSteps.filter((token) => !(token in ladder));
+const extraSteps = Object.keys(ladder).filter((token) => recovered.size > 0 && !recovered.has(token));
+ok('every shipped static step is mapped', missingSteps.length === 0, missingSteps.join(', '));
+ok('no invented static steps are mapped', extraSteps.length === 0, extraSteps.join(', '));
+ok('the map carries the ladder', shippedSteps.every((token) => token in TOKENS), 'not merged into TOKENS');
+console.log('  steps: ' + shippedSteps.length + ' shipped, ' + Object.keys(ladder).length + ' mapped');
+
+function luminance(hex) {
+  const value = hex.replace('#', '');
+  const channel = (i) => {
+    const c = parseInt(value.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+
+// A component picks *different steps of the same ladder* per scheme, so the
+// ladder has to stay monotone in both slots or those picks stop meaning anything.
+for (const slot of ['light', 'dark']) {
+  for (const [family, steps] of Object.entries(palette.STATIC_STEPS)) {
+    const ordered = steps
+      .map((step) => ({ step, lum: luminance(ladder['--dsw-static-' + family + '-' + step][slot]) }))
+      .sort((a, b) => Number.parseInt(a.step, 10) - Number.parseInt(b.step, 10));
+    const regressions = [];
+    for (let i = 1; i < ordered.length; i += 1) {
+      if (ordered[i].lum > ordered[i - 1].lum + 0.004) {
+        regressions.push(ordered[i - 1].step + '->' + ordered[i].step + ' (' + ordered[i - 1].lum.toFixed(2) + '->' + ordered[i].lum.toFixed(2) + ')');
+      }
+    }
+    ok(slot + '/' + family + ': the ladder gets darker, step by step', regressions.length === 0, regressions.join(', '));
+  }
+}
+
+// The whole point of the retune: the dataslate has no white. The lightest value
+// the ladder may produce in the light slot is the raise plate, not #fff.
+const lightest = Math.max(...shippedSteps.map((token) => luminance(ladder[token].light)));
+ok('the light ladder never returns white', lightest < 0.9, 'lightest ' + lightest.toFixed(2));
+
+// The steps components actually pick for dark surfaces must be this theme's own
+// dark raises, or every tool card's dark header lands on a stock neutral grey.
+const darkAnchors = [
+  ['--dsw-static-neutral-bluish-875', '#10151E', 'layer-1'],
+  ['--dsw-static-neutral-bluish-850', '#161C26', 'layer-2'],
+  ['--dsw-static-neutral-bluish-800', '#1E2531', 'layer-3'],
+];
+const anchorDrift = darkAnchors
+  .filter(([token, want]) => (ladder[token].dark || '').toUpperCase() !== want)
+  .map(([token, want, role]) => token + ' (' + role + '): ' + ladder[token].dark + ' != ' + want);
+ok('the dark surface anchors are the theme`s own', anchorDrift.length === 0, anchorDrift.join('; '));
+
+// The reported symptom, as an assertion: the tool-card header (neutral-50 in the
+// light slot) must read as a plate on the card, not as a pasted white sheet.
+const headerFill = ladder['--dsw-static-neutral-50'].light;
+const paper = '#C7C8D3';
+ok('the light card header is a plate, not white', luminance(headerFill) < luminance('#F0F0F4'),
+  headerFill + ' lum ' + luminance(headerFill).toFixed(2));
+ok('the light card header sits above the paper', luminance(headerFill) > luminance(paper),
+  headerFill + ' vs paper ' + paper);
 
 /* --------------------------------------------------- 3. palette parity (docs) */
 section('palette parity with preview/tokens.css');

@@ -115,10 +115,12 @@ Facts established while packaging (all verified in the shipped code):
    (`--dsw-static-*`) tokens are rarely referenced *directly* by a component, but
    they are the source that **139 component-local variables** are bound to
    (`--changes-fill: var(--dsw-static-neutral-50)` and friends), and those paint
-   surfaces the alias layer never reaches. Leaving statics stock is why tool-card
-   headers render near-white on the dataslate — see DESIGN.md "The alias layer is
-   not the whole surface" and
-   [`_tools/asar-static-bindings.js`](../_tools/asar-static-bindings.js).
+   surfaces the alias layer never reaches. The theme therefore claims the two
+   neutral ladders too, with per-slot anchors (`STATIC_LADDER` in
+   `src/palette.js`) — a component picks a different step of the same ladder per
+   scheme, so retuning the ladder per slot reaches every tool card without the
+   theme knowing the component exists. Only *shipped* steps are claimed; see
+   DESIGN.md "The alias layer is not the whole surface".
 6. **The code font family is `--ds-font-family-code`** (no `w`), which is why the
    map carries one `--ds-*` entry.
 7. **Brand is slot-based**: `sidebar.brand.mark` / `sidebar.brand.name`, and the

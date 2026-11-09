@@ -16,7 +16,8 @@
  * pure white, so a partial palette leaves white cards under light text. Every
  * `--dsw-alias-*` token in the shipped inventory is mapped (coverage is asserted
  * by _tools/theme.test.js), plus the `--dsw-specific-*` surface tokens the
- * appearance system publishes, plus the font and radius scales.
+ * appearance system publishes, plus the font and radius scales, plus the two
+ * static ladders — see STATIC_LADDER for why those are not optional.
  * ========================================================================== */
 
 'use strict';
@@ -30,6 +31,168 @@
  */
 const LIVERY = ['#D4AC63', '#CD2435', '#E56335', '#2B4D7D', '#F4F5F7'];
 const BRAND_BLUE = '#4D6BFE';
+
+/* -----------------------------------------------------------------------------
+ * The static ladders
+ * -----------------------------------------------------------------------------
+ * `--dsw-static-*` is DSH's absolute palette, and it is *scheme-agnostic*: the
+ * same step means the same colour in both slots. Components therefore do not
+ * paint these directly; they bind component-local variables to them and choose a
+ * different step per scheme in their own CSS:
+ *
+ *   .Card        { --fill: var(--dsw-static-neutral-50);  background: … }   (light)
+ *   body[data-ds-dark-theme] .Card { --fill: var(--dsw-static-neutral-850) } (dark)
+ *
+ * There are 139 such bindings in the shipped client (see
+ * _tools/asar-static-bindings.js), so a theme that leaves the statics alone
+ * leaves every one of those surfaces at DSH's absolute whites — which is exactly
+ * how the tool-card headers ended up near-white (#FAFAFA) on the dataslate.
+ *
+ * Because the pattern is "different step of the same ladder", the ladders can be
+ * retuned per slot: each slot gets its own anchors, every step between them is
+ * interpolated, and each step keeps its *role* (00 = lightest … 1000 = darkest).
+ * A component's light fill and its dark fill then both land on this theme's own
+ * surfaces, without the theme having to know which component it is.
+ */
+const STATIC_LADDER = {
+  'neutral-bluish': {
+    light: [
+      [0, '#E9E9F0'], // 00:  the lightest plate. Not white — the dataslate has none.
+      [100, '#DCDCE5'],
+      [300, '#CCCCD8'],
+      [400, '#C2C2CE'], // the hull the alias layer calls layer-1
+      [500, '#B4B5C3'], // the rail
+      [700, '#8E909E'],
+      [875, '#6E7080'],
+      [1000, '#363B43'], // "black" in the dataslate: slate ink, never #000
+    ],
+    dark: [
+      [0, '#E9EDF2'], // 00: ink, i.e. what white means on the star map
+      [100, '#D6DCE5'],
+      [300, '#A8B0BA'],
+      [400, '#8B94A0'],
+      [500, '#737C88'],
+      [700, '#454E5A'],
+      [800, '#1E2531'], // the dark raises, at the steps components actually pick
+      [850, '#161C26'],
+      [875, '#10151E'],
+      [950, '#0B0F16'],
+      [1000, '#080B10'],
+    ],
+  },
+  neutral: {
+    light: [
+      [0, '#EDEDF0'],
+      [100, '#E1E1E6'],
+      [300, '#CDCDD4'],
+      [400, '#C2C2C9'],
+      [500, '#B2B2BA'],
+      [700, '#83838C'],
+      [875, '#5E5E67'],
+      [1000, '#363B43'],
+    ],
+    dark: [
+      [0, '#EDF1F7'],
+      [100, '#DCE2EA'],
+      [300, '#AEB6C1'],
+      [400, '#8F98A4'],
+      [500, '#757E8A'],
+      [700, '#464F5B'],
+      [800, '#1E2531'],
+      [850, '#161C26'],
+      [875, '#10151E'],
+      [950, '#0B0F16'],
+      [1000, '#080B10'],
+    ],
+  },
+};
+
+/**
+ * The steps DSH publishes in the two ladders (00 → 1000, no dark variants).
+ *
+ * Exactly the shipped sets, derived from `_reference/token-values.json` — not a
+ * tidy sequence. Some components reference steps that are *not* defined
+ * (`neutral-bluish-310`, `-55`, `-90`, `neutral-875`); those declarations are
+ * already invalid upstream, and defining them here would silently change how
+ * those components paint. A theme should not repair another package's typo as a
+ * side effect.
+ */
+const STATIC_STEPS = {
+  'neutral-bluish': ['00', '50', '60', '75', '100', '150', '200', '300', '400', '500', '600',
+    '700', '750', '800', '850', '875', '900', '950', '1000'],
+  neutral: ['00', '50', '100', '150', '200', '250', '300', '400', '500', '550', '600', '700',
+    '800', '850', '900', '1000'],
+};
+
+/** `#rrggbb` → `[r, g, b]`. */
+function hexToRgb(hex) {
+  const value = hex.replace('#', '');
+  return [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+/** `[r, g, b]` → `#rrggbb`. */
+function rgbToHex(rgb) {
+  return '#' + rgb.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Position on a ladder, in the ladder's own units (0…1000). A step's numeric
+ * suffix *is* its position — `00` is the lightest, `1000` the darkest — which is
+ * what makes the two slots interchangeable without touching any component's code.
+ * @param step - the suffix, e.g. `'00'`, `'50'`, `'875'`.
+ */
+function stepPosition(step) {
+  return Number.parseInt(step, 10);
+}
+
+/**
+ * Interpolate a ladder's anchors at one position.
+ * @param anchors - `[[position, '#rrggbb'], …]`, ascending, in ladder units.
+ * @param position - ladder units, 0…1000.
+ */
+function rampAt(anchors, position) {
+  if (position <= anchors[0][0]) return anchors[0][1];
+  const last = anchors[anchors.length - 1];
+  if (position >= last[0]) return last[1];
+  for (let i = 1; i < anchors.length; i += 1) {
+    const [toPos, toHex] = anchors[i];
+    if (position <= toPos) {
+      const [fromPos, fromHex] = anchors[i - 1];
+      const t = (position - fromPos) / (toPos - fromPos);
+      const from = hexToRgb(fromHex);
+      const to = hexToRgb(toHex);
+      return rgbToHex([
+        from[0] + (to[0] - from[0]) * t,
+        from[1] + (to[1] - from[1]) * t,
+        from[2] + (to[2] - from[2]) * t,
+      ]);
+    }
+  }
+  return last[1];
+}
+
+/**
+ * Build the `--dsw-static-*` overrides for both slots.
+ * @returns token → `{ light, dark }`, one entry per published step.
+ */
+function buildStaticLadder() {
+  const tokens = {};
+  for (const [family, steps] of Object.entries(STATIC_STEPS)) {
+    const anchors = STATIC_LADDER[family];
+    for (const step of steps) {
+      const position = stepPosition(step);
+      tokens['--dsw-static-' + family + '-' + step] = {
+        light: rampAt(anchors.light, position),
+        dark: rampAt(anchors.dark, position),
+      };
+    }
+  }
+  return tokens;
+}
 
 /**
  * The boot screen's own colours. The launcher is always the star map, in both
@@ -114,7 +277,12 @@ const PALETTE_CSS = `
   --sf-grid:     rgba(52, 58, 68, 0.16);
   --sf-vignette: rgba(74, 78, 90, 0.26);
   --sf-paper-1:  #C7C8D3;
-  --sf-paper-2:  #B1B3C1;
+  /* A flat sheet, near enough. The dataslate's paper is matte stock, not a sky:
+     the first cut ran #B1B3C1 here, and across a 1600px window the gradient read
+     as an overcast band with a bright bulge in the middle. Paper-2 now sits ~7
+     values under paper-1, which is enough to suggest a lit surface without
+     becoming scenery. */
+  --sf-paper-2:  #C0C1CE;
 }
 
 /* ---------------------------------------------------------------------------
@@ -419,4 +587,18 @@ const TOKENS = {
   '--dsw-radius-panel': both('4px'),
 };
 
-module.exports = { PALETTE_CSS, TOKENS, LIVERY, BRAND_BLUE, BOOT };
+/* The static ladders join the map last, and they are the one layer DSH's alias
+   tokens do not read: components bind their own variables to these steps, so they
+   are the only way to reach a card header, a plan strip or a schedule plate. */
+Object.assign(TOKENS, buildStaticLadder());
+
+module.exports = {
+  PALETTE_CSS,
+  TOKENS,
+  LIVERY,
+  BRAND_BLUE,
+  BOOT,
+  STATIC_LADDER,
+  STATIC_STEPS,
+  buildStaticLadder,
+};

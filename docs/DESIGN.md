@@ -346,6 +346,48 @@ which is what makes a per-slot retune possible without breaking the pattern:
 map the ladder per slot, preserving each step's order, and every component's
 light fill and dark fill land on the theme's own surfaces.
 
+### The ladder
+
+`STATIC_LADDER` in [`src/palette.js`](../src/palette.js) holds a handful of anchors
+per family per slot; every published step is interpolated between them by its
+numeric suffix, so a step's *role* (00 = lightest … 1000 = darkest) is preserved
+and nothing has to be written 35 times twice. The anchors that matter:
+
+| Step | Light | Dark | Role |
+| --- | --- | --- | --- |
+| `neutral-50` | `#E3E3EB` | `#E0E5EC` | the strip the tool cards paint their header with |
+| `neutral-850` | `#737584` | `#161C26` | the same strip in dark — now this theme's layer-2 |
+| `neutral-bluish-875` | `#6E7080` | `#10151E` | layer-1, so a component's dark surface lands on ours |
+| `neutral-bluish-1000` | `#363B43` | `#080B10` | "black" — slate ink in light, the void in dark |
+
+Two consequences worth stating plainly:
+
+- **The light ladder never returns white.** Its lightest value is `#E9E9F0`, which
+  is the dataslate's raise plate. That is asserted, because "no white in the light
+  slot" is the one rule this surface exists for.
+- **Only shipped steps are claimed.** A few components reference steps that are
+  not defined (`neutral-bluish-310/55/90`, `neutral-875`); those declarations are
+  already invalid upstream, and defining them here would change how those
+  components paint as a side effect of a theme.
+
+Dark card headers now measure `#161C26` on a `#10151E` body, exactly layers 2 and
+1, instead of a stock `#2c2c2e` neutral grey.
+
+### The paper stopped being scenery
+
+The dataslate's white wash was 20% over 62% of the viewport height, which read
+fine in a 1000px preview and, in a 1600px window, put a bright band across the
+middle of the sheet:
+
+```
+before:  #B0B1BE … #C9CAD2 … #B0B1BE      (25-value bulge, mid-page)
+after:   #C0C1CE … #C5C6D2 … #C0C1CC      (≈5 values, flat stock)
+```
+
+`--sf-paper-2` moved from `#B1B3C1` to `#C0C1CE` (≈7 under paper-1) and the wash
+is now 6% over the top 46%. The bezel edge and the printed speck carry the
+"hardware" reading; the gradient stops trying to carry it.
+
 ## Two rendering bugs the stills caught
 
 - **A hard alpha edge is a band across the page.** The dataslate's white wash was
