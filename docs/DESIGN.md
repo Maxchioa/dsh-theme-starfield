@@ -311,6 +311,41 @@ bands, and re-derives them (throttled, and only when the merged signature
 changes) as the transcript grows. Dots are allowed behind prose; nothing stroked
 is.
 
+## The alias layer is not the whole surface
+
+Seen first in the running app, not in a harness render: **the tool-card headers came
+out near-white** (`#F8F8F8`) on a `#C1C2CD` paper — a pasted white sheet, which is
+the one thing the dataslate forbids.
+
+The alias layer was complete, so the colour was coming from somewhere the theme
+never reaches:
+
+```css
+.HOHHba_card { --changes-fill: var(--dsw-static-neutral-50); background: var(--dsw-alias-bg-layer-1) }
+body[data-ds-dark-theme] .HOHHba_card { --changes-fill: var(--dsw-static-neutral-850) }
+.HOHHba_header { background: var(--changes-fill) }
+```
+
+DSH's tool cards paint their *header strip* from a component-local variable bound
+to a **static** step, and switch that variable per scheme in their own CSS. There
+are **139 such bindings** across the client bundles
+([`_tools/asar-static-bindings.js`](../_tools/asar-static-bindings.js)), and the
+busiest families are the ones a theme would most want to own:
+`neutral-bluish-00` (13), `neutral-bluish-800` (12), `750` (10), `50` (10),
+`850` (9), `neutral-50/100` (the card headers), plus the accent statics.
+
+So the earlier conclusion — "statics are referenced almost only by ui-theme's own
+sheets, so overriding the alias + specific layers is enough" — was wrong in
+effect: statics are rarely referenced *directly* by a component, but they are the
+source every component-local fill is bound to. A theme that leaves them alone
+leaves those surfaces at DSH's absolute whites.
+
+The statics are also scheme-agnostic by design (a component adds its own
+`body[data-ds-dark-theme]` rule and picks a *different step of the same ladder*),
+which is what makes a per-slot retune possible without breaking the pattern:
+map the ladder per slot, preserving each step's order, and every component's
+light fill and dark fill land on the theme's own surfaces.
+
 ## Two rendering bugs the stills caught
 
 - **A hard alpha edge is a band across the page.** The dataslate's white wash was

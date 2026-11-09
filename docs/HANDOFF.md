@@ -112,9 +112,13 @@ Facts established while packaging (all verified in the shipped code):
    background was invalid and the band never appeared. The Host now bakes literal
    colours (§11 of DESIGN.md).
 5. **There are 107 `--dsw-alias-*` tokens, 403 `--dsw-*` in total.** Static
-   (`--dsw-static-*`) tokens are referenced almost exclusively by ui-theme's own
-   sheets (≈15 direct uses across one bundle), so overriding the alias + specific
-   layers is enough; no static ladder is needed.
+   (`--dsw-static-*`) tokens are rarely referenced *directly* by a component, but
+   they are the source that **139 component-local variables** are bound to
+   (`--changes-fill: var(--dsw-static-neutral-50)` and friends), and those paint
+   surfaces the alias layer never reaches. Leaving statics stock is why tool-card
+   headers render near-white on the dataslate — see DESIGN.md "The alias layer is
+   not the whole surface" and
+   [`_tools/asar-static-bindings.js`](../_tools/asar-static-bindings.js).
 6. **The code font family is `--ds-font-family-code`** (no `w`), which is why the
    map carries one `--ds-*` entry.
 7. **Brand is slot-based**: `sidebar.brand.mark` / `sidebar.brand.name`, and the
