@@ -1,33 +1,48 @@
 /* =============================================================================
  * dsh-theme-starfield — star map engine
  * -----------------------------------------------------------------------------
- * Port of preview/starfield.js, with three differences that the real app forces:
+ * A projected star field, not a scrolling texture.
  *
- *   1. IT IS THE PAGE, NOT A LAYER OVER IT. DSH's frame and transcript column
- *      paint `--dsw-alias-bg-base`, which this theme maps to transparent, so the
- *      canvas paints the sky itself: an opaque ground, then the field on top.
- *      Rendering behind the app is also what keeps text crisp — dots are never
- *      composited over glyphs.
+ *   DARK — the star map. Stars live in a shallow volume; a camera drifts through
+ *          it on a slow wander (a sway, a yaw, a nudge from the pointer) instead
+ *          of running a conveyor belt in one direction. Depth is what makes it a
+ *          map rather than wallpaper: near stars are bigger, brighter and slide
+ *          past the camera, far ones barely move.
  *
- *   2. THE EXCLUSION ZONES ARE REAL. The preview passed a fixed reading column;
- *      here `avoid()` reads the live transcript, composer and panels, so a route
- *      can never be drawn behind a paragraph (the invariant in
- *      _tools/field.test.js). Dots are allowed behind prose — that is the map —
- *      but nothing stroked is.
+ *   LIGHT — the dataslate. The camera is pinned and the printed marks drift as a
+ *          sheet would: no parallax, no glow, no tinted waypoints. Paper is not a
+ *          window.
  *
- *   3. THE LIGHT SURFACE IS PRINTED PAPER. No glow, no tinted waypoints, drift
- *      at 35%, and the sky is a paper gradient with a printed bezel edge instead
- *      of a vignette. Paper does not bloom.
+ * Three properties the design holds onto, and how they survive the projection:
  *
- * The rest is the preview engine unchanged, including the two properties that
- * matter most: crisp small dots with no bloom, and a loose jittered plus-grid
- * that carries the identity further than any gradient.
+ *   1. NO STROKE OVER PROSE. Routes and plus-marks are tested against the live
+ *      transcript rects *after* projection, so the camera can move freely and a
+ *      line still never crosses a paragraph.
+ *   2. CRISP, NOT GLOWING. Dots stay 0.3–2.2px with a single additive halo on the
+ *      anchors. Depth changes size and brightness; it never adds bloom.
+ *   3. REDUCED MOTION IS ONE STILL FRAME. The camera freezes at its t=0 pose and
+ *      the loop stops — the composition is still a star map.
+ *
+ * Geometry, in one line: a star is a direction `(u, v)` in [-1, 1] and a depth
+ * `z` in [1, 34]; the screen position is the direction scaled to the viewport
+ * minus the camera offset scaled by `1 / z`. That single ratio is the parallax.
  * ========================================================================== */
 
 'use strict';
 
 var TAU = Math.PI * 2;
 var REDUCE_QUERY = '(prefers-reduced-motion: reduce)';
+
+/** Near and far planes, in depth units. The ratio between them *is* the field. */
+var Z_NEAR = 1;
+var Z_FAR = 34;
+
+/**
+ * How far off-screen a star may project before it is skipped, in px. It has to
+ * exceed the camera's own excursion (80px at the near plane) plus the yaw's edge
+ * shift, or a star at the frame edge pops in and out as the camera sways.
+ */
+var EDGE_MARGIN = 160;
 
 /** Read a palette variable; the palette lives on `body`, so that is the scope. */
 function cssVar(name, fallback) {
@@ -97,9 +112,32 @@ function strokeBlocked(x1, y1, x2, y2, rects) {
 }
 
 /**
+ * Circle vs axis-aligned rect: does the ring's rim reach into the rect?
+ *
+ * A waypoint ring is a stroke, so it obeys the same ban as a route. Testing only
+ * its centre was enough while the rings were placed against a fixed camera pose;
+ * with a moving camera the rim sweeps sideways and can clip a paragraph the centre
+ * never entered.
+ */
+function circleHitsRect(cx, cy, r, rect) {
+  var nx = clamp(cx, rect.x, rect.x + rect.w);
+  var ny = clamp(cy, rect.y, rect.y + rect.h);
+  var dx = cx - nx;
+  var dy = cy - ny;
+  return dx * dx + dy * dy <= r * r;
+}
+
+function circleBlocked(cx, cy, r, rects) {
+  for (var i = 0; i < rects.length; i += 1) {
+    if (circleHitsRect(cx, cy, r, rects[i])) return true;
+  }
+  return false;
+}
+
+/**
  * Build a field on a canvas.
  * @param canvas - the target canvas (sized by the engine).
- * @param options - see DEFAULTS.
+ * @param options - see the defaults below.
  * @returns a controller, or null when the canvas has no 2D context.
  */
 function createStarfield(canvas, options) {
@@ -109,14 +147,14 @@ function createStarfield(canvas, options) {
       starDensity: 5200, // one star per N css px²
       maxStars: 340,
       minStars: 60,
-      drift: 1,
-      parallax: 0.9,
+      /** Uniform drift of the *printed* field, in directions per second (light). */
+      printedDrift: 0.0011,
       lines: true,
       edgeDistance: 210,
       edgeBudget: 9,
       waypoints: 3,
       crosshairs: true,
-      /** () => [{left, top, width, height}] in canvas space; strokes avoid them. */
+      /** () => [{left, top, width, height}] in viewport space; strokes avoid them. */
       avoid: null,
       mode: 'dark', // 'dark' | 'light'
       reducedMotion: null, // null = follow the media query
@@ -141,13 +179,10 @@ function createStarfield(canvas, options) {
     lastTime: 0,
     started: false,
     paused: false,
-    // How many times the sky has been re-placed. A rebuild is only legal on a
-    // size change; the count is what the scroll regression test watches.
+    // How many times the field has been re-placed. A rebuild is only legal
+    // when the population has to change; the count is what the scroll
+    // regression test watches.
     skyBuilds: 0,
-    // Size the sky was last placed for, so a resize can carry it across instead
-    // of re-placing it.
-    prevWidth: 0,
-    prevHeight: 0,
   };
   var colors = {};
 
@@ -162,7 +197,7 @@ function createStarfield(canvas, options) {
 
   function readColors() {
     colors.paper1 = cssVar('--sf-paper-1', isLight() ? '#C7C8D3' : '#0A0E15');
-    colors.paper2 = cssVar('--sf-paper-2', isLight() ? '#B1B3C1' : '#070A10');
+    colors.paper2 = cssVar('--sf-paper-2', isLight() ? '#C0C1CE' : '#070A10');
     colors.star = cssVar('--sf-star', isLight() ? '#4A5158' : '#EAEEF4');
     colors.grid = cssVar('--sf-grid', 'rgba(226,232,240,0.075)');
     colors.route = cssVar('--sf-route', '#3FC9DE');
@@ -173,8 +208,8 @@ function createStarfield(canvas, options) {
 
   /**
    * Exclusion zones, padded so a stroke stops short of the text rather than
-   * touching its edge. Callers hand in client rects; the engine works in
-   * canvas space, which for a fixed full-viewport canvas is the same thing.
+   * touching its edge. Callers hand in client rects; the canvas is a fixed
+   * full-viewport layer, so they agree.
    */
   function avoidRects() {
     if (typeof opts.avoid !== 'function') return [];
@@ -198,7 +233,7 @@ function createStarfield(canvas, options) {
     return rects;
   }
 
-  /* ------------------------------------------------------------------ build */
+  /* --------------------------------------------------------------- geometry */
 
   /** How many stars the current canvas calls for. */
   function starTarget() {
@@ -210,75 +245,57 @@ function createStarfield(canvas, options) {
   }
 
   /**
-   * One star's traits. `depth` 0 = far (small, dim, barely moves), 1 = near.
+   * One star's traits.
+   *
+   * `z` is drawn with a power curve so most stars sit far away and a few pass
+   * close: an evenly-distributed volume reads as fog, a near-weighted one reads
+   * as a field with depth. Hero stars are the near anchors the routes and
+   * waypoints hang from.
    * @param rng - seeded generator.
-   * @param hero - an anchor star: bright, larger, at the near end of the depth range.
-   * @param x - position in canvas space.
-   * @param y - position in canvas space.
+   * @param hero - anchor star.
    */
-  function makeStar(rng, hero, x, y) {
-    var depth = hero ? 0.96 + rng() * 0.04 : Math.pow(rng(), 2.0);
+  function makeStar(rng, hero) {
+    var z = hero ? Z_NEAR * (1.08 + rng() * 0.18) : Z_NEAR + (Z_FAR - Z_NEAR) * Math.pow(rng(), 1.7);
     return {
-      x: x,
-      y: y,
-      depth: depth,
-      // Crisp, small dots: the map has no bloom, so the radius tops out just over
-      // 1px for ordinary stars and ~2px for anchors.
-      radius: hero ? 1.55 + rng() * 0.55 : 0.42 + depth * 0.95,
-      base: hero ? 0.92 : 0.18 + depth * 0.6,
-      tint: !hero && rng() < 0.055,
+      u: rng() * 2 - 1,
+      v: rng() * 2 - 1,
+      z: z,
+      // Size and brightness are authored at the near plane and scaled by depth
+      // at draw time; these are the "if it were right next to you" values.
+      size: hero ? 1.7 + rng() * 0.55 : 0.45 + rng() * 0.7,
+      base: hero ? 0.95 : 0.24 + rng() * 0.5,
+      tint: !hero && rng() < 0.05,
       phase: rng() * TAU,
       twinkle: 0.1 + rng() * 0.26,
-      speed: (0.5 + depth * 1.9) * opts.drift,
+      /** Anchors are referenced by routes and rings, so the drift leaves them be. */
+      pinned: false,
     };
   }
 
   /**
-   * Place the sky. The only step that resets star positions, so it runs on the
-   * first paint and on a size change — and even then it *carries* the existing
-   * sky across the resize instead of re-placing it, because a window resize
-   * throwing the whole field back to its start reads as a bug, which it was.
-   *
-   * The drift loop owns star positions after the first paint.
+   * Place the field. The only step that creates or removes stars, so it runs on
+   * the first paint and when the population has to change — and even then it
+   * carries the existing stars across instead of re-seeding them.
    */
   function buildStars() {
     var count = starTarget();
     var heroes = Math.min(8, Math.round(count * 0.03));
     var stars = state.stars;
-    var prevW = state.prevWidth;
-    var prevH = state.prevHeight;
 
-    if (stars.length && prevW > 0 && prevH > 0) {
-      // Carry the sky across the size change: scale what is on screen, then
-      // adjust the population to the new area.
-      var sx = state.width / prevW;
-      var sy = state.height / prevH;
-      var i;
-      for (i = 0; i < stars.length; i += 1) {
-        stars[i].x *= sx;
-        stars[i].y *= sy;
-      }
-      if (stars.length > count) stars.length = count;
-      if (stars.length < count) {
-        // Appended stars are ordinary ones; the seeded layout still owns the
-        // original set, so a reload and a resize converge on the same identity.
-        var appendRng = createRng(opts.seed + stars.length * 2654435761);
-        while (stars.length < count) {
-          stars.push(makeStar(appendRng, false, appendRng() * state.width, appendRng() * state.height));
-        }
-      }
-      state.stars = stars;
-    } else {
+    if (stars.length > count) stars.length = count;
+    if (!stars.length) {
+      // The seeded layout: this is the only place the sky is dealt from scratch,
+      // which is why a reload reproduces it and a resize does not.
       var rng = createRng(opts.seed);
-      stars = [];
-      for (var k = 0; k < count; k += 1) {
-        stars.push(makeStar(rng, k < heroes, rng() * state.width, rng() * state.height));
-      }
-      state.stars = stars;
+      for (var i = 0; i < count; i += 1) stars.push(makeStar(rng, i < heroes));
+    } else if (stars.length < count) {
+      // Appended stars are ordinary ones, seeded by how many are already there,
+      // so the same population always extends the same way.
+      var appendRng = createRng(opts.seed + stars.length * 2654435761);
+      while (stars.length < count) stars.push(makeStar(appendRng, false));
     }
 
-    state.prevWidth = state.width;
-    state.prevHeight = state.height;
+    state.stars = stars;
     state.skyBuilds += 1;
     buildStrokes();
   }
@@ -288,14 +305,10 @@ function createStarfield(canvas, options) {
    * waypoint rings, the routes and the plus-grid.
    *
    * This is the cheap half of a rebuild, and the one that scroll belongs to.
-   * Calling `buildStars()` here instead was the bug behind "the stars jump back
-   * to their start every time I scroll": the stars are rebuilt from the same
-   * seed, so every rebuild teleported them to their seeded positions and threw
-   * away the drift the loop had accumulated.
+   * Calling `buildStars()` here was the bug behind "the stars jump back to their
+   * start every time I scroll".
    */
   function buildStrokes() {
-    // A fixed seed of its own, so a rebuild produces the same layout for the
-    // same sky rather than reshuffling rings and chains on every scroll tick.
     var rng = createRng(opts.seed + 7);
     buildRings(rng);
     buildEdges(rng);
@@ -308,52 +321,46 @@ function createStarfield(canvas, options) {
     if (!opts.waypoints) return;
     var blocked = avoidRects();
     var anchors = state.stars.filter(function (star) {
-      return star.depth > 0.9 && !pointBlocked(star.x, star.y, blocked);
+      var p = project(star, cameraAt(0));
+      return star.z < Z_NEAR * 2.2 && !pointBlocked(p.x, p.y, blocked);
     });
     var wanted = Math.min(opts.waypoints, anchors.length);
     for (var i = 0; i < wanted; i += 1) {
       var pick = anchors[Math.floor(rng() * anchors.length)];
       if (!pick) break;
-      state.rings.push({ star: pick, radius: 9 + rng() * 7, phase: rng() * TAU });
+      pick.pinned = true;
+      state.rings.push({ star: pick, radius: 0.018 + rng() * 0.014, phase: rng() * TAU });
     }
   }
 
   /**
    * Cyan routes: an anchor ring of seven bright stars (the orbit motif) plus a
-   * hard budget of short chains. Every segment clears the exclusion zones by a
-   * real intersection test — endpoint and midpoint sampling is not enough,
-   * because a chord can clip a corner with all three sample points outside.
+   * hard budget of short chains, all in direction space. Every segment is tested
+   * against the exclusion zones *after projection*, every frame, because the
+   * camera moves — endpoint and midpoint sampling is not enough, since a chord
+   * can clip a corner with all three sample points outside.
    */
   function buildEdges(rng) {
     state.edges = [];
     if (!opts.lines) return;
 
-    var blocked = avoidRects();
-    var clear = function (a, b) {
-      return !strokeBlocked(a.x, a.y, b.x, b.y, blocked);
-    };
-
     var bright = state.stars.filter(function (star) {
-      return star.depth > 0.62;
+      return star.z < Z_NEAR * 4.5;
     });
     if (!bright.length) return;
 
     var ring = [];
-    var cx = state.width * 0.7;
-    var cy = state.height * 0.38;
-    var rx = Math.min(state.width, state.height) * 0.46;
-    var ry = rx * 0.4;
     var spin = -0.34;
     for (var i = 0; i < 7; i += 1) {
       var angle = spin + (i / 7) * TAU;
-      var ax = cx + Math.cos(angle) * rx;
-      var ay = cy + Math.sin(angle) * ry;
+      var au = Math.cos(angle) * 0.86;
+      var av = Math.sin(angle) * 0.52;
       var nearest = null;
       var best = Infinity;
       for (var b = 0; b < bright.length; b += 1) {
-        var dx = bright[b].x - ax;
-        var dy = bright[b].y - ay;
-        var dist = dx * dx + dy * dy;
+        var du = bright[b].u - au;
+        var dv = bright[b].v - av;
+        var dist = du * du + dv * dv;
         if (dist < best) {
           best = dist;
           nearest = bright[b];
@@ -367,18 +374,21 @@ function createStarfield(canvas, options) {
     for (var r = 0; r < ring.length; r += 1) {
       var from = ring[r];
       var to = ring[(r + 1) % ring.length];
-      if (!clear(from, to)) continue;
+      from.pinned = true;
+      to.pinned = true;
       state.edges.push({ a: from, b: to, phase: rng() * TAU, weight: 0.85 });
     }
 
-    var maxD2 = opts.edgeDistance * opts.edgeDistance;
+    // Short chains between neighbours in direction space, which keeps them
+    // plausibly co-located once projected.
+    var maxDistance = 0.34;
     var candidates = [];
     for (var j = 0; j < bright.length; j += 1) {
       for (var k = j + 1; k < bright.length; k += 1) {
-        var ddx = bright[k].x - bright[j].x;
-        var ddy = bright[k].y - bright[j].y;
-        var d2 = ddx * ddx + ddy * ddy;
-        if (d2 <= maxD2) candidates.push({ a: bright[j], b: bright[k], d2: d2 });
+        var du2 = bright[k].u - bright[j].u;
+        var dv2 = bright[k].v - bright[j].v;
+        var d2 = du2 * du2 + dv2 * dv2;
+        if (d2 <= maxDistance * maxDistance) candidates.push({ a: bright[j], b: bright[k], d2: d2 });
       }
     }
     candidates.sort(function (p, q) {
@@ -390,31 +400,95 @@ function createStarfield(canvas, options) {
     for (var c = 0; c < candidates.length && taken < opts.edgeBudget; c += 1) {
       var pair = candidates[c];
       if (claimed.indexOf(pair.a) !== -1 || claimed.indexOf(pair.b) !== -1) continue;
-      if (!clear(pair.a, pair.b)) continue;
       claimed.push(pair.a, pair.b);
+      pair.a.pinned = true;
+      pair.b.pinned = true;
       state.edges.push({ a: pair.a, b: pair.b, phase: rng() * TAU, weight: 0.5 });
       taken += 1;
     }
   }
 
-  /** Loose jittered grid of plus marks; the map's surveying texture. */
+  /**
+   * Loose jittered grid of plus marks — the map's surveying texture.
+   *
+   * The marks sit on one depth plane rather than being scattered through the
+   * volume: a grid that parallaxes against itself stops reading as a grid, while
+   * a single plane tilts as one surface under the camera, which is the mapping
+   * gesture the design is after.
+   */
   function buildCrosshairs() {
     state.crosshairs = [];
     if (!opts.crosshairs) return;
-    var blocked = avoidRects();
-    var spacing = clamp(Math.min(state.width, state.height) / 3.1, 170, 420);
+    var cols = Math.max(2, Math.round(state.width / 320));
+    var rows = Math.max(2, Math.round(state.height / 260));
+    var planeZ = Z_NEAR + (Z_FAR - Z_NEAR) * 0.42;
     var rng = createRng(opts.seed + 31);
-    for (var gy = spacing * 0.5; gy < state.height; gy += spacing) {
-      for (var gx = spacing * 0.5; gx < state.width; gx += spacing) {
-        var x = gx + (rng() - 0.5) * spacing * 0.34;
-        var y = gy + (rng() - 0.5) * spacing * 0.34;
-        var arm = 4 + rng() * 5;
-        var alpha = 0.05 + rng() * 0.05;
-        // A plus mark is a stroke, so it obeys the same ban as a route.
-        if (pointBlocked(x, y, blocked)) continue;
-        state.crosshairs.push({ x: x, y: y, arm: arm, alpha: alpha });
+    for (var gy = 0; gy < rows; gy += 1) {
+      for (var gx = 0; gx < cols; gx += 1) {
+        var u = ((gx + 0.5) / cols) * 2 - 1 + (rng() - 0.5) * 0.24;
+        var v = ((gy + 0.5) / rows) * 2 - 1 + (rng() - 0.5) * 0.24;
+        state.crosshairs.push({
+          u: u,
+          v: v,
+          z: planeZ,
+          arm: 0.0055 + rng() * 0.006, // in direction units, so it scales with depth
+          alpha: 0.06 + rng() * 0.07,
+        });
       }
     }
+  }
+
+  /**
+   * The camera for a moment in time.
+   *
+   * Not a velocity: a slow wander built from two incommensurate sines per axis,
+   * plus a yaw of a couple of degrees, plus a nudge from the pointer. That is
+   * what makes it read as someone moving a chart rather than a treadmill — the
+   * direction changes on its own, and depth turns the sway into parallax.
+   *
+   * The dataslate pins the camera: a printed sheet does not fly.
+   * @param t - seconds since the field started.
+   */
+  function cameraAt(t) {
+    var cam = { x: 0, y: 0, cos: 1, sin: 0 };
+    if (isLight()) return cam;
+    var px = state.pointer;
+    // Amplitudes are in pixels at the near plane; the yaw is in radians. The
+    // first tuning was an order of magnitude too small (the median star moved
+    // ~6px in ten seconds), which reads as a still image. Measured with
+    // _tools/navigation-motion.js: the median star should travel ~20px in ten
+    // seconds with near stars around 3× that — slow, but unmistakably moving.
+    cam.x = 80 * (0.62 * Math.sin(0.21 * t) + 0.38 * Math.sin(0.081 * t + 1.9)) + px.x * 20;
+    cam.y = 52 * (0.55 * Math.sin(0.185 * t + 2.4) + 0.45 * Math.sin(0.071 * t + 0.6)) + px.y * 14;
+    var yaw = 0.05 * Math.sin(0.09 * t) + 0.02 * Math.sin(0.163 * t + 1.1) + px.x * 0.008;
+    cam.cos = Math.cos(yaw);
+    cam.sin = Math.sin(yaw);
+    return cam;
+  }
+
+  /**
+   * Project a direction+depth to the canvas.
+   * @returns `{ x, y, zr }`, where `zr` is the 1/z parallax factor (1 at the
+   *          near plane, ~0.03 at the far one).
+   */
+  function project(point, cam) {
+    var u = point.u * cam.cos - point.v * cam.sin;
+    var v = point.u * cam.sin + point.v * cam.cos;
+    var zr = Z_NEAR / point.z;
+    return {
+      x: state.width * 0.5 + u * state.width * 0.5 - cam.x * zr,
+      y: state.height * 0.5 + v * state.height * 0.5 - cam.y * zr,
+      zr: zr,
+    };
+  }
+
+  function onScreen(p) {
+    return (
+      p.x > -EDGE_MARGIN &&
+      p.x < state.width + EDGE_MARGIN &&
+      p.y > -EDGE_MARGIN &&
+      p.y < state.height + EDGE_MARGIN
+    );
   }
 
   function resize() {
@@ -431,7 +505,11 @@ function createStarfield(canvas, options) {
     canvas.height = Math.round(height * dpr);
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     readColors();
-    buildStars(); // the sky is re-placed only when its canvas changed size
+    // Directions are normalised, so a resize only changes the projection and the
+    // population — the stars stay exactly where they are in the volume.
+    if (!state.stars.length) buildStars();
+    else if (starTarget() !== state.stars.length) buildStars();
+    else buildCrosshairs();
     if (prefersReduced()) draw(0, true);
     return true;
   }
@@ -494,82 +572,95 @@ function createStarfield(canvas, options) {
     ctx2d.fillRect(0, 0, state.width, state.height);
   }
 
-  function drawCrosshairs() {
+  function drawCrosshairs(cam, blocked) {
     if (!state.crosshairs.length) return;
     // The plus-mark grid is the identity carrier, so it is drawn from the ink,
     // not from the hairline colour: a hairline is already 8–16% alpha, and
-    // multiplying that by the per-mark alpha made the grid effectively invisible
-    // (0.4%) instead of merely quiet.
+    // multiplying that by the per-mark alpha made the grid effectively invisible.
     ctx2d.strokeStyle = colors.star;
     ctx2d.lineWidth = 1;
     var dim = isLight() ? 0.7 : 1;
     for (var i = 0; i < state.crosshairs.length; i += 1) {
       var mark = state.crosshairs[i];
+      var p = project(mark, cam);
+      if (!onScreen(p)) continue;
+      // A plus mark is a stroke, so it obeys the same ban as a route.
+      if (pointBlocked(p.x, p.y, blocked)) continue;
+      var arm = Math.max(3, mark.arm * state.width * 0.5);
       ctx2d.globalAlpha = clamp(mark.alpha * dim, 0, 1);
       ctx2d.beginPath();
-      ctx2d.moveTo(mark.x - mark.arm, mark.y);
-      ctx2d.lineTo(mark.x + mark.arm, mark.y);
-      ctx2d.moveTo(mark.x, mark.y - mark.arm);
-      ctx2d.lineTo(mark.x, mark.y + mark.arm);
+      ctx2d.moveTo(p.x - arm, p.y);
+      ctx2d.lineTo(p.x + arm, p.y);
+      ctx2d.moveTo(p.x, p.y - arm);
+      ctx2d.lineTo(p.x, p.y + arm);
       ctx2d.stroke();
     }
   }
 
-  function drawEdges(time) {
+  function drawEdges(time, cam, blocked) {
     if (!state.edges.length) return;
     ctx2d.strokeStyle = colors.route;
     ctx2d.lineWidth = 1;
     var scale = isLight() ? 0.55 : 1;
     for (var i = 0; i < state.edges.length; i += 1) {
       var edge = state.edges[i];
-      var a = edge.a;
-      var b = edge.b;
+      var a = project(edge.a, cam);
+      var b = project(edge.b, cam);
+      // An endpoint outside the frame means the line has left the chart.
+      if (!onScreen(a) || !onScreen(b)) continue;
+      // Tested after projection, every frame: the camera is moving, so a route
+      // that was clear a moment ago may be crossing a paragraph now.
+      if (strokeBlocked(a.x, a.y, b.x, b.y, blocked)) continue;
       var pulse = 0.5 + 0.5 * Math.sin(time * 0.22 + edge.phase);
       ctx2d.globalAlpha = clamp((0.1 + pulse * 0.1) * edge.weight * scale, 0, 1);
       ctx2d.beginPath();
-      ctx2d.moveTo(
-        a.x + state.pointer.x * a.depth * opts.parallax,
-        a.y + state.pointer.y * a.depth * opts.parallax
-      );
-      ctx2d.lineTo(
-        b.x + state.pointer.x * b.depth * opts.parallax,
-        b.y + state.pointer.y * b.depth * opts.parallax
-      );
+      ctx2d.moveTo(a.x, a.y);
+      ctx2d.lineTo(b.x, b.y);
       ctx2d.stroke();
     }
   }
 
-  function drawRings(time) {
+  function drawRings(time, cam, blocked) {
     if (!state.rings.length) return;
     ctx2d.strokeStyle = colors.route;
     ctx2d.lineWidth = 1;
     var scale = isLight() ? 0.6 : 1;
     for (var i = 0; i < state.rings.length; i += 1) {
       var ring = state.rings[i];
+      var p = project(ring.star, cam);
+      if (!onScreen(p)) continue;
+      var radius = ring.radius * state.width * 0.5 * p.zr;
+      if (radius < 4) continue;
+      // The rim, not the centre: the camera moves the ring sideways, so a rim can
+      // reach a paragraph whose area the centre never enters.
+      if (circleBlocked(p.x, p.y, radius, blocked)) continue;
       var pulse = 0.5 + 0.5 * Math.sin(time * 0.5 + ring.phase);
       ctx2d.globalAlpha = clamp((0.1 + pulse * 0.1) * scale, 0, 1);
       ctx2d.beginPath();
-      ctx2d.arc(
-        ring.star.x + state.pointer.x * ring.star.depth * opts.parallax,
-        ring.star.y + state.pointer.y * ring.star.depth * opts.parallax,
-        ring.radius,
-        0,
-        TAU
-      );
+      ctx2d.arc(p.x, p.y, radius, 0, TAU);
       ctx2d.stroke();
     }
+    ctx2d.globalAlpha = 1;
   }
 
   function draw(time, staticFrame) {
+    var cam = cameraAt(time);
+    var blocked = avoidRects();
+
     drawSky();
-    drawCrosshairs();
-    drawEdges(time);
-    drawRings(time);
+    drawCrosshairs(cam, blocked);
+    drawEdges(time, cam, blocked);
+    drawRings(time, cam, blocked);
+
     for (var i = 0; i < state.stars.length; i += 1) {
       var star = state.stars[i];
-      var px = star.x + state.pointer.x * star.depth * opts.parallax;
-      var py = star.y + state.pointer.y * star.depth * opts.parallax;
-      var alpha = star.base * (isLight() ? 0.8 : 1);
+      var p = project(star, cam);
+      if (!onScreen(p)) continue;
+      // Depth does the work: near stars are larger and brighter, far ones are
+      // sub-pixel specks. The square roots keep the falloff from collapsing.
+      var radius = clamp(star.size * Math.sqrt(p.zr), 0.32, 2.4);
+      var depthFade = 0.45 + 0.55 * Math.sqrt(p.zr);
+      var alpha = star.base * depthFade * (isLight() ? 0.8 : 1);
       if (!staticFrame) {
         alpha *= 0.74 + 0.26 * Math.sin(time * star.twinkle + star.phase);
       }
@@ -578,13 +669,13 @@ function createStarfield(canvas, options) {
       // so the tint only applies to the dark surface.
       ctx2d.fillStyle = !isLight() && star.tint ? colors.accent : colors.star;
       ctx2d.beginPath();
-      ctx2d.arc(px, py, star.radius, 0, TAU);
+      ctx2d.arc(p.x, p.y, radius, 0, TAU);
       ctx2d.fill();
-      if (!isLight() && star.depth > 0.93) {
+      if (!isLight() && radius > 1.15) {
         // The single concession to bloom: a small additive halo on the anchors.
         ctx2d.globalAlpha = clamp(alpha * 0.1, 0, 1);
         ctx2d.beginPath();
-        ctx2d.arc(px, py, star.radius * 2.6, 0, TAU);
+        ctx2d.arc(p.x, p.y, radius * 3.2, 0, TAU);
         ctx2d.fill();
       }
     }
@@ -600,18 +691,22 @@ function createStarfield(canvas, options) {
     var delta = state.lastTime ? Math.min((now - state.lastTime) / 1000, 0.05) : 0;
     state.lastTime = now;
 
+    if (isLight()) {
+      // The dataslate keeps its old behaviour: a printed field that drifts as one
+      // sheet. Wrapping in direction space keeps the population uniform without
+      // ever moving a star's depth.
+      var drift = opts.printedDrift * delta;
+      for (var i = 0; i < state.stars.length; i += 1) {
+        var star = state.stars[i];
+        if (star.pinned) continue;
+        star.u -= drift;
+        if (star.u < -1.2) star.u += 2.4;
+      }
+    }
+
     state.pointer.x += (state.pointer.tx - state.pointer.x) * 0.08;
     state.pointer.y += (state.pointer.ty - state.pointer.y) * 0.08;
 
-    var drift = isLight() ? 0.35 : 1;
-    for (var i = 0; i < state.stars.length; i += 1) {
-      var star = state.stars[i];
-      star.x -= star.speed * drift * delta;
-      if (star.x < -4) {
-        star.x = state.width + 4;
-        star.y = Math.random() * state.height;
-      }
-    }
     draw(time, false);
     state.raf = window.requestAnimationFrame(step);
   }
@@ -643,8 +738,6 @@ function createStarfield(canvas, options) {
   function onResize() {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(function () {
-      // resize() rebuilds the geometry and repaints the still frame itself when
-      // motion is reduced; otherwise the running loop picks the new size up.
       resize();
     }, 140);
   }
@@ -699,8 +792,7 @@ function createStarfield(canvas, options) {
      * transcript growth, a panel opening).
      *
      * Deliberately does *not* touch the stars: their positions belong to the
-     * drift loop, and rebuilding them here made the sky snap back on every
-     * scroll.
+     * camera, and rebuilding them here made the sky snap back on every scroll.
      */
     refresh: function () {
       readColors();
@@ -709,14 +801,15 @@ function createStarfield(canvas, options) {
     },
     /**
      * Switch surface. The palette is CSS, so only the colours and the two
-     * light-only behaviours change; geometry is preserved.
+     * surface behaviours change (the camera starts or stops navigating);
+     * geometry is preserved.
      */
     setMode: function (mode) {
       if (opts.mode === mode) return;
       opts.mode = mode;
       this.refresh();
     },
-    /** Exposed for the invariant test. */
+    /** Exposed for the invariant tests. */
     stats: function () {
       return {
         stars: state.stars.length,
@@ -726,15 +819,19 @@ function createStarfield(canvas, options) {
       };
     },
     /**
-     * Star positions, for the regression test that scroll must not reset them.
-     * A copy: a test must not be able to move the sky.
+     * Field state for the tests: the stars' place in the volume (not on screen —
+     * the camera moves the screen positions every frame, and that is the point).
      */
     positions: function () {
       return state.stars.map(function (star) {
-        return { x: star.x, y: star.y };
+        return { u: star.u, v: star.v, z: star.z };
       });
+    },
+    /** Draw one frame at a given time (seconds). Tests use it to watch the camera. */
+    drawAt: function (seconds) {
+      draw(seconds, true);
     },
   };
 }
 
-module.exports = { createStarfield: createStarfield, segmentHitsRect: segmentHitsRect, strokeBlocked: strokeBlocked };
+module.exports = { createStarfield: createStarfield, segmentHitsRect: segmentHitsRect, strokeBlocked: strokeBlocked, Z_NEAR: Z_NEAR, Z_FAR: Z_FAR };

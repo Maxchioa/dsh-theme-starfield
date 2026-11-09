@@ -2,7 +2,7 @@
 //
 // The preview's test (_tools/field.test.js) proves the exclusion geometry against
 // one fixed column. This one proves the shipped engine against the set the client
-// half hands it — several prose bands plus the composer — and additionally:
+// half hands it â€” several prose bands plus the composer â€” and additionally:
 //   - the sky is actually painted (the field is the page, not an overlay), and
 //   - light mode takes the no-bloom branch.
 //
@@ -62,7 +62,7 @@ function makeContext() {
       cursor = { x, y };
     },
     arc(x, y, r, start, end) {
-      // A closed arc is flattened into chords; rings are 9–16px, dots are < 3px.
+      // A closed arc is flattened into chords; rings are 9â€“16px, dots are < 3px.
       const steps = Math.abs(end - start) > Math.PI * 1.9 ? 16 : 4;
       const points = [];
       for (let i = 0; i <= steps; i += 1) {
@@ -155,7 +155,7 @@ function makeWindow() {
 const failures = [];
 function check(name, condition, detail) {
   if (condition) return;
-  failures.push(name + (detail ? ' — ' + detail : ''));
+  failures.push(name + (detail ? ' â€” ' + detail : ''));
 }
 
 /* ------------------------------------------------------------ dark surface */
@@ -199,6 +199,9 @@ function run(mode, size) {
   return { field, ctxStub, canvas: canvasSize, win };
 }
 
+
+/* ------------------------------------------------------------ dark surface */
+
 const dark = run('dark');
 check('dark: the sky is painted before anything else', dark && dark.ctxStub._skys.length >= 1);
 
@@ -221,21 +224,22 @@ for (const stroke of dark.ctxStub._strokes) {
 }
 
 check('dark: routes and marks are drawn at all', longLines >= 3, longLines + ' long strokes');
-check('dark: no stroke crosses prose or the composer', crossings.length === 0, crossings.length + ' crossings (' + crossings.slice(0, 5).join(', ') + ')');
+check('dark: no stroke crosses prose or the composer', crossings.length === 0,
+  crossings.length + ' crossings (' + crossings.slice(0, 5).join(', ') + ')');
 
 const stats = dark.field.stats();
 check('dark: stars are placed', stats.stars > 50, String(stats.stars));
 check('dark: waypoints exist', stats.rings >= 1, String(stats.rings));
-check('dark: anchors and dots are filled, not stroked', dark.ctxStub._fills.length > 50, String(dark.ctxStub._fills.length));
+check('dark: anchors and dots are filled, not stroked', dark.ctxStub._fills.length > 50,
+  String(dark.ctxStub._fills.length));
 
-/* ------------------------------------------------- scroll must not reset sky */
+/* ------------------------------------------- scroll re-derives, never re-places */
 
-// The bug: refresh() rebuilt the stars from their seed, so every scroll (which
-// re-derives the exclusion rects) teleported the sky back to its start. Drift is
-// what makes the jump visible in the app, but the honest invariant is stronger
-// and doesn't need drift at all: a refresh must not re-place the sky.
+// The reported bug: refresh() rebuilt the stars from their seed, so every scroll
+// teleported the sky back to its start. The invariant is stronger than "no
+// visual jump", and needs no drift to prove: a refresh must not re-place the sky.
 const before = dark.field.positions();
-check('dark: the engine exposes star positions for this test', before.length === stats.stars);
+check('dark: the engine exposes the field for this test', before.length === stats.stars);
 const buildsBefore = dark.field.stats().skyBuilds;
 check('dark: the sky has been placed exactly once so far', buildsBefore === 1, String(buildsBefore));
 
@@ -247,52 +251,18 @@ AVOID.push(
   { left: 520, top: 520, width: 720, height: 120 },
   COMPOSER
 );
-// Only the strokes this rebuild draws are under test.
 dark.ctxStub._strokes.length = 0;
 dark.field.refresh();
 const after = dark.field.positions();
-const buildsAfter = dark.field.stats().skyBuilds;
 
-check('dark: a scroll refresh does not re-place the sky', buildsAfter === buildsBefore,
-  buildsBefore + ' -> ' + buildsAfter);
+check('dark: a scroll refresh does not re-place the sky',
+  dark.field.stats().skyBuilds === buildsBefore,
+  buildsBefore + ' -> ' + dark.field.stats().skyBuilds);
+check('dark: scrolling leaves every star where it was',
+  JSON.stringify(before) === JSON.stringify(after),
+  'world coordinates changed on scroll');
 check('dark: scrolling leaves the routes drawn', dark.ctxStub._strokes.length > 0,
   String(dark.ctxStub._strokes.length));
-
-/* ------------------------------------------------- resize carries, not resets */
-
-// A real resize *does* re-place the sky (the area changed), but it must carry the
-// existing stars across the new size rather than teleport them to their seeded
-// positions: stretching is a layout change, re-seeding is a bug the user sees.
-const beforeResize = dark.field.positions();
-const resizeBuildsBefore = dark.field.stats().skyBuilds;
-dark.canvas.width = 1200;
-dark.canvas.height = 800;
-dark.win.emit('resize');
-dark.win.flushTimers();
-const afterResize = dark.field.positions();
-
-check('resize re-places the sky exactly once', dark.field.stats().skyBuilds === resizeBuildsBefore + 1,
-  resizeBuildsBefore + ' -> ' + dark.field.stats().skyBuilds);
-const sx = 1200 / 1600;
-const sy = 800 / 1000;
-const kept = Math.min(beforeResize.length, afterResize.length);
-const offScale = beforeResize.slice(0, kept).filter((p, i) => {
-  const q = afterResize[i];
-  return !q || Math.abs(q.x - p.x * sx) > 0.5 || Math.abs(q.y - p.y * sy) > 0.5;
-});
-check('resize scales the existing sky instead of re-seeding it', offScale.length === 0,
-  offScale.length + '/' + kept + ' stars are not the scaled originals');
-check('resize trims the population to the smaller area',
-  afterResize.length < beforeResize.length && afterResize.length >= 60,
-  beforeResize.length + ' -> ' + afterResize.length);
-check('resize keeps every star on the canvas',
-  afterResize.every((p) => p.x >= -4 && p.x <= 1204 && p.y >= 0 && p.y <= 808),
-  JSON.stringify(afterResize.slice(0, 3)));
-
-const moved = before.filter((p, i) => !after[i] || Math.abs(p.x - after[i].x) > 1e-6 || Math.abs(p.y - after[i].y) > 1e-6);
-check('dark: scrolling keeps every star where it was', moved.length === 0,
-  moved.length + '/' + before.length + ' stars jumped');
-check('dark: the star count is unchanged', after.length === before.length);
 
 // ...and the exclusion still holds against the moved rects.
 let scrollCrossings = 0;
@@ -310,6 +280,96 @@ for (const stroke of dark.ctxStub._strokes) {
   }
 }
 check('dark: the rebuilt routes still clear the moved prose', scrollCrossings === 0, String(scrollCrossings));
+
+/* ---------------------------------------- the camera navigates, the field stays */
+
+// Geometry is direction + depth, so the *screen* moves every frame while the
+// volume stays put. That separation is the point of the projection: the map must
+// read as navigated, not scrolled, and nothing may be re-placed to achieve it.
+function dotsAt(moment) {
+  dark.ctxStub._fills.length = 0;
+  dark.field.drawAt(moment);
+  return dark.ctxStub._fills.map((arc) => ({
+    x: Math.round(arc.points[0].x * 10) / 10,
+    y: Math.round(arc.points[0].y * 10) / 10,
+  }));
+}
+
+const dotsEarly = dotsAt(0);
+const dotsMid = dotsAt(19);
+const dotsLate = dotsAt(37);
+check('the camera draws a field at every moment',
+  dotsEarly.length > 40 && dotsMid.length > 40 && dotsLate.length > 40,
+  dotsEarly.length + ' / ' + dotsMid.length + ' / ' + dotsLate.length + ' dots');
+check('navigating moves the projected sky',
+  JSON.stringify(dotsEarly) !== JSON.stringify(dotsLate),
+  'identical projections at t=0 and t=37s: the camera is not moving');
+check('the wander is not a constant pan',
+  JSON.stringify(dotsEarly) !== JSON.stringify(dotsMid) &&
+  JSON.stringify(dotsMid) !== JSON.stringify(dotsLate),
+  'three moments share a composition, which a fixed velocity would also produce');
+check('navigating does not re-place the volume',
+  JSON.stringify(dark.field.positions()) === JSON.stringify(before),
+  'world coordinates changed with the camera');
+
+// The projection has to keep the field on the chart: only the engine's own margin,
+// never the whole field sliding off in one direction.
+const offChart = dotsLate.filter((dot) => dot.x < -200 || dot.x > 1800 || dot.y < -200 || dot.y > 1200);
+check('the projected field stays inside the viewport margins', offChart.length === 0,
+  JSON.stringify(offChart.slice(0, 3)));
+
+// The exclusion is now tested after projection, every frame — so it has to hold
+// for every camera pose, not just the one the first frame happened to draw.
+let poseCrossings = 0;
+for (const moment of [0, 3, 7, 13, 21, 34]) {
+  dark.ctxStub._strokes.length = 0;
+  dark.field.drawAt(moment);
+  for (const stroke of dark.ctxStub._strokes) {
+    for (let i = 1; i < stroke.points.length; i += 1) {
+      const a = stroke.points[i - 1];
+      const b = stroke.points[i];
+      for (const rect of AVOID) {
+        if (segmentHitsRect(a.x, a.y, b.x, b.y, rect)) {
+          poseCrossings += 1;
+          i = stroke.points.length;
+          break;
+        }
+      }
+    }
+  }
+}
+check('no stroke crosses prose at any camera pose', poseCrossings === 0, String(poseCrossings));
+
+/* ------------------------------------------------- resize keeps the volume */
+
+// A resize changes the projection and the population â€” never a star's place in
+// the volume. (The 2D engine had to scale everything; directions do not.)
+const resizeBuildsBefore = dark.field.stats().skyBuilds;
+dark.canvas.width = 1200;
+dark.canvas.height = 800;
+dark.win.emit('resize');
+dark.win.flushTimers();
+const afterResize = dark.field.positions();
+
+check('resize re-places the sky exactly once', dark.field.stats().skyBuilds === resizeBuildsBefore + 1,
+  resizeBuildsBefore + ' -> ' + dark.field.stats().skyBuilds);
+const kept = Math.min(before.length, afterResize.length);
+const movedStars = before.slice(0, kept).filter((p, i) => {
+  const q = afterResize[i];
+  return !q || Math.abs(q.u - p.u) > 1e-9 || Math.abs(q.v - p.v) > 1e-9 || Math.abs(q.z - p.z) > 1e-9;
+});
+check('resize leaves every star where it is in the volume', movedStars.length === 0,
+  movedStars.length + '/' + kept + ' stars moved');
+check('resize trims the population to the smaller area',
+  afterResize.length < before.length && afterResize.length >= 60,
+  before.length + ' -> ' + afterResize.length);
+
+dark.ctxStub._fills.length = 0;
+dark.field.drawAt(0);
+const resizedDots = dark.ctxStub._fills.map((arc) => ({ x: arc.points[0].x, y: arc.points[0].y }));
+check('the smaller canvas still gets a full field',
+  resizedDots.length > 40 && resizedDots.every((d) => d.x > -200 && d.x < 1400 && d.y > -200 && d.y < 1000),
+  resizedDots.length + ' dots');
 
 /* ----------------------------------------------------------- light surface */
 
@@ -333,10 +393,23 @@ for (const stroke of light.ctxStub._strokes) {
 }
 check('light: no stroke crosses prose either', lightCrossings === 0, String(lightCrossings));
 
-// 1.15 regime: switching surfaces must not throw, and must keep the geometry.
+// The dataslate is a printed sheet: the camera is pinned, so two moments far
+// apart must project identically. A navigating light surface would be a bug.
+function lightDotsAt(moment) {
+  light.ctxStub._fills.length = 0;
+  light.field.drawAt(moment);
+  return light.ctxStub._fills.map((arc) => ({ x: arc.points[0].x, y: arc.points[0].y }));
+}
+check('the dataslate does not move with the camera',
+  JSON.stringify(lightDotsAt(0)) === JSON.stringify(lightDotsAt(37)),
+  'light mode is navigating; it should be a printed sheet');
+
+/* --------------------------------------------------------------- setMode */
+
 light.field.setMode('dark');
-check('setMode survives', true);
 light.field.refresh();
+check('switching surface keeps the field', light.field.stats().stars > 50,
+  String(light.field.stats().stars));
 
 global.window = undefined;
 global.document = undefined;
@@ -347,6 +420,7 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  'PASS — ' + longLines + ' long strokes, 0 crossing ' + AVOID.length + ' exclusion rects, ' +
-  stats.stars + ' stars, ' + stats.edges + ' routes, ' + stats.rings + ' waypoints'
+  'PASS â€” ' + longLines + ' long strokes, 0 crossing ' + AVOID.length + ' exclusion rects, ' +
+  stats.stars + ' stars, ' + stats.edges + ' routes, ' + stats.rings + ' waypoints, ' +
+  'camera navigates / paper still'
 );

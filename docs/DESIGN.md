@@ -202,6 +202,51 @@ The map layer is [`preview/starfield.js`](../preview/starfield.js).
 6. **Reduced motion = one still frame.** Also pauses while the document is hidden,
    and the layer never takes input.
 
+## Navigating the map
+
+The dark surface used to be a conveyor belt: every star drifted left at its own
+speed, forever. It now has a **volume and a camera**, which is what makes it read
+as a chart being navigated rather than a texture being scrolled.
+
+**The model.** A star is a direction `(u, v)` in `[-1, 1]` plus a depth `z` in
+`[1, 34]`. The screen position is
+
+```
+x = w/2 + u·w/2 − camX/z      y = h/2 + v·h/2 − camY/z
+```
+
+so depth enters exactly once, as the `1/z` factor on the camera offset. That one
+ratio is the parallax: a near star slides with the camera, a far one barely moves.
+Depth also drives size (`size·√(1/z)`) and brightness (`0.45 + 0.55·√(1/z)`), so
+the volume reads three ways at once.
+
+**The camera is not a velocity.** It is two incommensurate sines per axis plus a
+yaw of a few degrees — so the direction changes on its own schedule and never
+returns to the same pose. The pointer adds a nudge on top, which is what makes it
+feel hand-operated rather than autoplayed.
+
+**The amplitude was tuned against a measurement, not a feeling.**
+[`_tools/navigation-motion.js`](../_tools/navigation-motion.js) drives the shipped
+engine and reports how far each star actually moves. The first tuning came in at
+*6px in ten seconds* — a still image with a slow twinkle, however nice the maths
+looked. The current model lands at ~4px in one second, ~16px in five, with near
+stars around three times that; slow, but unmistakably under way.
+
+**Rotation and translation are doing different jobs.** Translation moves only the
+near stars, yaw moves everything (a rotation, physically). Keeping both means the
+depth cue survives a still frame: near stars slide past, the far field turns as a
+sheet.
+
+**The dataslate pins the camera.** A printed note does not fly: light mode keeps
+one pose and drifts the whole field as one sheet. `_tools/field-app.test.js`
+asserts that two moments 37 seconds apart project identically in light mode.
+
+**The exclusion is tested per frame, after projection.** Routes and rings are
+tested against the live transcript rects *after* the camera has moved them, so the
+invariant holds at every pose rather than at the pose the field was built in — and
+rings are tested by their rim, since a moving camera can drag a rim across a
+paragraph the centre never enters.
+
 ## Known gaps
 
 - **No bundled font.** Bahnschrift is assumed present (Windows 10+). A licensed

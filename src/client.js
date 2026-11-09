@@ -226,6 +226,7 @@ function install(ctx) {
     avoid: proseRects,
   });
   if (controller) {
+    if (window.__dshThemeStarfield) window.__dshThemeStarfield.field = controller;
     disposers.push(function () {
       controller.destroy();
     });
@@ -333,14 +334,16 @@ function install(ctx) {
 function apply(ctx) {
   if (typeof window === 'undefined' || !window.document) return;
   if (window.__dshThemeStarfield) return;
-  window.__dshThemeStarfield = true;
+  // The guard doubles as the theme's debug surface: the field controller hangs off
+  // it, so the visual harness (and devtools) can step the camera with drawAt().
+  window.__dshThemeStarfield = { field: null };
 
   var dispose = install(ctx);
   // The guard exists to stop a *duplicate* activation from mounting a second
   // field; it is released on teardown so a plugin reload in the same document
   // (HMR, a re-enable in Settings) installs again instead of silently no-op'ing.
   function teardown() {
-    window.__dshThemeStarfield = false;
+    window.__dshThemeStarfield = null;
     dispose();
   }
   if (ctx && typeof ctx.effect === 'function') {

@@ -29,6 +29,11 @@ frame):
 | --- | --- |
 | ![](preview/boot-sweep-400.png) | ![](preview/boot-sweep-900.png) |
 
+The dark surface at three moments, same volume, different camera
+([`tools/frame-strip.py`](tools/frame-strip.py)):
+
+![](preview/star-map-navigation.png)
+
 The design-stage preview is still there for the palette study: open
 [`preview/index.html`](preview/index.html) (`?mode=light` for the dataslate), or
 the standalone boot page [`preview/boot.html`](preview/boot.html).
@@ -42,8 +47,14 @@ the standalone boot page [`preview/boot.html`](preview/boot.html).
 - **The page is the map.** `bg-base` is transparent, the frame becomes a window on
   a canvas painted with the sky, plus-grid, waypoint rings and cyan routes; cards,
   menus, the sidebar and the composer stay opaque.
+- **The dark surface is navigated, not scrolled.** Stars live in a shallow volume;
+  a camera wanders through it (two incommensurate sines per axis plus a few degrees
+  of yaw, and a nudge from the pointer). Depth drives size, brightness and
+  parallax, so the field reads as a chart being moved rather than a conveyor belt.
+  The dataslate pins the camera — a printed note does not fly.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
-  transcript, composer and user-bubble rects by a real segment/rect intersection.
+  transcript, composer and user-bubble rects by a real segment/rect intersection —
+  tested *after* projection, every frame, so it holds at every camera pose.
 - **A CSS-only boot sweep.** The Host writes the curtain, the whale and one
   sheared band of the five livery colours into the served index, with strip
   widths, band width and shear angle allocated per page load.
