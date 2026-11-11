@@ -91,11 +91,11 @@
  * ========================================================================== */
 
 [data-sf-mode="light"] {
-  --sf-void:        #C7C8D3;
-  --sf-hull-sunken: #BCBCC8;
-  --sf-hull:        #C2C2CE;
-  --sf-hull-raised: #D4D4DD;
-  --sf-hull-high:   #DEDEE5;
+  --sf-void:        #A9ADBA;
+  --sf-hull-sunken: #9EA2AF;
+  --sf-hull:        #A6AAB7;
+  --sf-hull-raised: #B9BCC8;
+  --sf-hull-high:   #C3C6D0;
 
   --sf-bar:         #747879;
   /* Pure white, not near-white: on #747879 the label lands at ~4.4:1, and
@@ -129,8 +129,8 @@
   --sf-star:     #4A5158;
   --sf-grid:     rgba(52, 58, 68, 0.16);
   --sf-vignette: rgba(74, 78, 90, 0.26);
-  --sf-paper-1:  #C7C8D3;
+  --sf-paper-1:  #A9ADBA;
   /* Flat stock, not a sky: #B1B3C1 here read as an overcast band once the sheet
      filled a window. Kept ~7 values under paper-1. */
-  --sf-paper-2:  #C0C1CE;
+  --sf-paper-2:  #9FA3B1;
 }

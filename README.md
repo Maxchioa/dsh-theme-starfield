@@ -1,17 +1,15 @@
 # dsh-theme-starfield
 
 A **Starfield** theme for [DSH](https://github.com/deepseek-ai/deepseek-harness)
-in two surfaces taken from the game: the **star map** (dark — crisp dots, cyan
-routes, stencil plates) and the **dataslate** (light — matte paper, slate ink,
-printed speck). The theme follows the app's own Appearance setting.
+in two surfaces taken from the game: the **star map** (dark — a projected volume
+navigated by a wandering camera) and the **dataslate** (light — a device screen
+with grain, a lamp from above and a recessed bezel; no field at all). The theme
+follows the app's own Appearance setting.
 
-> **Status: packaged and offline-verified; not installed yet.** The bundle in
-> [`package/`](package) is built from [`src/`](src) and passes its tests. The next
-> step is installing it and restarting the desktop app — see
-> [`docs/HANDOFF.md`](docs/HANDOFF.md) §8.
->
-> **Starting a fresh session? Read [`docs/HANDOFF.md`](docs/HANDOFF.md) first** —
-> locked decisions, DSH internals, environment traps, ordered next steps.
+> **Status: packaged, tested and installed in the desktop profile.** Reload the
+> window to pick up a client change; restart the app after changing the bundle
+> list. [`docs/HANDOFF.md`](docs/HANDOFF.md) is the entry point for a fresh
+> session — locked decisions, DSH internals, environment traps, ordered next steps.
 
 ## Look at it
 
@@ -51,7 +49,11 @@ the standalone boot page [`preview/boot.html`](preview/boot.html).
   a camera wanders through it (two incommensurate sines per axis plus a few degrees
   of yaw, and a nudge from the pointer). Depth drives size, brightness and
   parallax, so the field reads as a chart being moved rather than a conveyor belt.
-  The dataslate pins the camera — a printed note does not fly.
+- **The light surface is a display, not a pale chart.** It draws no stars at all:
+  a mid-tone screen with grain (a seeded noise tile, overlay-blended), a lamp from
+  above and a recess into the bezel, with the rail made 6% translucent so the
+  material carries into the sidebar. Its animation loop is parked — a static sheet
+  should not hold a frame open.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect intersection —
   tested *after* projection, every frame, so it holds at every camera pose.

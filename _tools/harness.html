@@ -404,6 +404,16 @@ node _tools/boot.test.js</code></pre>
     if (at !== null && field && typeof field.drawAt === 'function') {
       field.drawAt(Number(at) || 0);
     }
+    // `?paper=#hex&paper2=#hex` retones the dataslate without touching the
+    // palette, so a tone can be judged on the real surface. The engine reads its
+    // colours from <body>, so a refresh after the override is enough.
+    var paper = params.get('paper');
+    var paper2 = params.get('paper2');
+    if (paper || paper2) {
+      if (paper) document.body.style.setProperty('--sf-paper-1', paper);
+      if (paper2) document.body.style.setProperty('--sf-paper-2', paper2);
+      if (field && typeof field.refresh === 'function') field.refresh();
+    }
   }
 
   /* ---- the boot screen, exactly as the Host injects it -------------------

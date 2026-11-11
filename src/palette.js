@@ -57,13 +57,13 @@ const BRAND_BLUE = '#4D6BFE';
 const STATIC_LADDER = {
   'neutral-bluish': {
     light: [
-      [0, '#E9E9F0'], // 00:  the lightest plate. Not white — the dataslate has none.
-      [100, '#DCDCE5'],
-      [300, '#CCCCD8'],
-      [400, '#C2C2CE'], // the hull the alias layer calls layer-1
-      [500, '#B4B5C3'], // the rail
-      [700, '#8E909E'],
-      [875, '#6E7080'],
+      [0, '#CDCDD9'], // 00:  the lightest plate. Not white — the dataslate has none.
+      [100, '#C2C4D0'],
+      [300, '#B4B7C4'],
+      [400, '#A6AAB7'], // the hull the alias layer calls layer-1
+      [500, '#9CA0AD'], // the rail
+      [700, '#7C7F8E'],
+      [875, '#5E6170'],
       [1000, '#363B43'], // "black" in the dataslate: slate ink, never #000
     ],
     dark: [
@@ -214,15 +214,15 @@ const PALETTE_CSS = `
  * Never white: a pure-white inversion reads as a website, not as hardware.
  * ------------------------------------------------------------------------- */
 :root {
-  --sf-void:        #C7C8D3;
-  --sf-hull-sunken: #BCBCC8;
-  --sf-hull:        #C2C2CE;
+  --sf-void:        #A9ADBA;
+  --sf-hull-sunken: #9EA2AF;
+  --sf-hull:        #A6AAB7;
   /* The rail is the dataslate's bezel: a shade below the paper, so the column
      edge reads as a stamped seam rather than a colour change. */
-  --sf-rail:        #B6B7C4;
-  --sf-hull-raised: #D4D4DD;
-  --sf-hull-high:   #DEDEE5;
-  --sf-raise-hover: #E6E6EC;
+  --sf-rail:        #9CA0AD;
+  --sf-hull-raised: #B9BCC8;
+  --sf-hull-high:   #C3C6D0;
+  --sf-raise-hover: #CBCED7;
 
   --sf-bar:         #747879;
   --sf-bar-ink:     #FFFFFF;
@@ -276,13 +276,13 @@ const PALETTE_CSS = `
   --sf-star:     #4A5158;
   --sf-grid:     rgba(52, 58, 68, 0.16);
   --sf-vignette: rgba(74, 78, 90, 0.26);
-  --sf-paper-1:  #C7C8D3;
+  --sf-paper-1:  #A9ADBA;
   /* A flat sheet, near enough. The dataslate's paper is matte stock, not a sky:
      the first cut ran #B1B3C1 here, and across a 1600px window the gradient read
      as an overcast band with a bright bulge in the middle. Paper-2 now sits ~7
      values under paper-1, which is enough to suggest a lit surface without
      becoming scenery. */
-  --sf-paper-2:  #C0C1CE;
+  --sf-paper-2:  #9FA3B1;
 }
 
 /* ---------------------------------------------------------------------------
@@ -547,7 +547,13 @@ const TOKENS = {
   /* -- surface tokens DSH publishes outside the alias namespace ------------
    * These are what the sidebar, the user bubble and the menu actually paint
    * with; leaving them stock is what leaves a white column under a theme. */
-  '--dsw-specific-sidebar-fill': both('var(--sf-rail)'),
+  '--dsw-specific-sidebar-fill': {
+    // The rail is the same material as the screen, not a separate slab: 6% of it
+    // lets the grain behind show through, so the sidebar reads as part of the
+    // device instead of a flat CSS block sitting next to it.
+    light: 'color-mix(in srgb, var(--sf-rail) 94%, transparent)',
+    dark: 'var(--sf-rail)',
+  },
   '--dsw-specific-sidebar-nav-item-active': both('var(--sf-hull-raised)'),
   '--dsw-specific-sidebar-nav-item-active-accent': both('color-mix(in srgb, var(--sf-route) 18%, transparent)'),
   '--dsw-specific-sidebar-nav-item-hover': both('var(--sf-hull-raised)'),

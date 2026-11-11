@@ -147,8 +147,6 @@ function createStarfield(canvas, options) {
       starDensity: 5200, // one star per N css px²
       maxStars: 340,
       minStars: 60,
-      /** Uniform drift of the *printed* field, in directions per second (light). */
-      printedDrift: 0.0011,
       lines: true,
       edgeDistance: 210,
       edgeBudget: 9,
@@ -516,6 +514,113 @@ function createStarfield(canvas, options) {
 
   /* ------------------------------------------------------------------- draw */
 
+  /* ------------------------------------------------------------- the screen */
+
+  /** Lazily built noise tile. `null` once we know the platform will not give one. */
+  var grain = null;
+  var grainReady = false;
+
+  /**
+   * The dataslate's grain: a tiled 96px noise pattern, blended in at ~8% so it
+   * reads as stock rather than as static.
+   *
+   * One tile, one pattern, built once — the sheet does not move, so the grain
+   * must not either. The reference screen is a physical display with visible
+   * fibre at close range; without it the surface reads as flat paint.
+   * @returns a CanvasPattern, or null when this environment cannot make one.
+   */
+  function grainPattern() {
+    if (grainReady) return grain;
+    grainReady = true;
+    try {
+      var size = 96;
+      var tile = document.createElement('canvas');
+      tile.width = size;
+      tile.height = size;
+      var tileCtx = tile.getContext('2d');
+      if (!tileCtx || typeof ctx2d.createPattern !== 'function') return null;
+      var image = tileCtx.createImageData(size, size);
+      // A seeded mid-grey noise: ±75 levels around 128. The alpha lives in the
+      // two blend numbers below, not in the tile, so the tile itself is opaque.
+      var rng = createRng(opts.seed + 991);
+      for (var i = 0; i < image.data.length; i += 4) {
+        var level = 128 + (rng() - 0.5) * 150;
+        image.data[i] = level;
+        image.data[i + 1] = level;
+        image.data[i + 2] = level;
+        image.data[i + 3] = 255;
+      }
+      tileCtx.putImageData(image, 0, 0);
+      grain = ctx2d.createPattern(tile, 'repeat');
+      return grain;
+    } catch (error) {
+      grain = null;
+      return null;
+    }
+  }
+
+  /**
+   * The dataslate surface, taken from the in-game note rather than from the map.
+   *
+   * The note is a display, not paper: light falls on it from above, it has grain,
+   * and it sits recessed inside a machined bezel so its edges lose the light. That
+   * is the whole difference between "a light theme" and "a slate you are holding",
+   * and none of it is expressible as a palette token — which is why it is drawn.
+   *
+   * There is deliberately no star field here. Recolouring the map for the light
+   * slot would have produced a pale chart; the note is not a chart.
+   */
+  function drawDataslate() {
+    var w = state.width;
+    var h = state.height;
+
+    // 1. the sheet: brightest across the top, falling away toward the bottom rail
+    var sheet = ctx2d.createLinearGradient(0, 0, 0, h);
+    sheet.addColorStop(0, colors.paper1);
+    sheet.addColorStop(0.58, colors.paper1);
+    sheet.addColorStop(1, colors.paper2);
+    ctx2d.fillStyle = sheet;
+    ctx2d.fillRect(0, 0, w, h);
+
+    // 2. the lamp: one soft source above the frame, biased left, exactly like the
+    //    reference screen's falloff
+    var lamp = ctx2d.createRadialGradient(
+      w * 0.44, -h * 0.16, 0,
+      w * 0.44, -h * 0.16, Math.max(w, h) * 0.95
+    );
+    lamp.addColorStop(0, 'rgba(255, 255, 255, 0.10)');
+    lamp.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx2d.fillStyle = lamp;
+    ctx2d.fillRect(0, 0, w, h);
+
+    // 3. the grain
+    var pattern = grainPattern();
+    if (pattern && typeof ctx2d.save === 'function') {
+      ctx2d.save();
+      ctx2d.globalCompositeOperation = 'overlay';
+      ctx2d.globalAlpha = 0.2;
+      ctx2d.fillStyle = pattern;
+      ctx2d.fillRect(0, 0, w, h);
+      ctx2d.restore();
+    }
+
+    // 4. the recess: the screen is set into the body, so its edges lose light
+    //    before the bezel starts
+    var recess = ctx2d.createRadialGradient(
+      w * 0.5, h * 0.46, Math.min(w, h) * 0.30,
+      w * 0.5, h * 0.46, Math.max(w, h) * 0.74
+    );
+    recess.addColorStop(0, 'rgba(38, 42, 52, 0)');
+    recess.addColorStop(1, 'rgba(38, 42, 52, 0.16)');
+    ctx2d.fillStyle = recess;
+    ctx2d.fillRect(0, 0, w, h);
+
+    // 5. the screen edge: one hairline, the same one the map's frame has
+    ctx2d.strokeStyle = 'rgba(52, 56, 66, 0.34)';
+    ctx2d.lineWidth = 2;
+    ctx2d.strokeRect(1, 1, w - 2, h - 2);
+  }
+
   /** The sky: paper gradient, plus the surface's own edge treatment. */
   function drawSky() {
     var sky = ctx2d.createLinearGradient(0, 0, 0, state.height);
@@ -524,23 +629,6 @@ function createStarfield(canvas, options) {
     sky.addColorStop(1, colors.paper2);
     ctx2d.fillStyle = sky;
     ctx2d.fillRect(0, 0, state.width, state.height);
-
-    if (isLight()) {
-      // Printed paper: a flat sheet with a faint sheen from above and a bezel
-      // edge, no light source. The sheen is 6% and fades out by mid-page — the
-      // first cut washed white over 62% of the height, which on a 1600px window
-      // put a bright band across the middle of the sheet and read as overcast
-      // rather than as stock.
-      var sheen = ctx2d.createLinearGradient(0, 0, 0, state.height * 0.46);
-      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
-      sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx2d.fillStyle = sheen;
-      ctx2d.fillRect(0, 0, state.width, state.height * 0.46);
-      ctx2d.strokeStyle = 'rgba(52, 56, 66, 0.34)';
-      ctx2d.lineWidth = 2;
-      ctx2d.strokeRect(1, 1, state.width - 2, state.height - 2);
-      return;
-    }
 
     // The map has a light source: a cool bloom top-right, an amber one low-left,
     // then a vignette so the frame never touches the bright sky directly.
@@ -644,6 +732,13 @@ function createStarfield(canvas, options) {
   }
 
   function draw(time, staticFrame) {
+    // The light slot is not a chart: it is a display. There is no field, no route
+    // and no camera — just the surface the note is printed on.
+    if (isLight()) {
+      drawDataslate();
+      return;
+    }
+
     var cam = cameraAt(time);
     var blocked = avoidRects();
 
@@ -660,18 +755,16 @@ function createStarfield(canvas, options) {
       // sub-pixel specks. The square roots keep the falloff from collapsing.
       var radius = clamp(star.size * Math.sqrt(p.zr), 0.32, 2.4);
       var depthFade = 0.45 + 0.55 * Math.sqrt(p.zr);
-      var alpha = star.base * depthFade * (isLight() ? 0.8 : 1);
+      var alpha = star.base * depthFade;
       if (!staticFrame) {
         alpha *= 0.74 + 0.26 * Math.sin(time * star.twinkle + star.phase);
       }
       ctx2d.globalAlpha = clamp(alpha, 0, 1);
-      // Amber waypoint dots belong to the map; on paper they read as stray ink,
-      // so the tint only applies to the dark surface.
-      ctx2d.fillStyle = !isLight() && star.tint ? colors.accent : colors.star;
+      ctx2d.fillStyle = star.tint ? colors.accent : colors.star;
       ctx2d.beginPath();
       ctx2d.arc(p.x, p.y, radius, 0, TAU);
       ctx2d.fill();
-      if (!isLight() && radius > 1.15) {
+      if (radius > 1.15) {
         // The single concession to bloom: a small additive halo on the anchors.
         ctx2d.globalAlpha = clamp(alpha * 0.1, 0, 1);
         ctx2d.beginPath();
@@ -684,25 +777,25 @@ function createStarfield(canvas, options) {
 
   /* ------------------------------------------------------------------- loop */
 
+  /**
+   * The map moves; the slates does not. A static surface must not hold a
+   * requestAnimationFrame loop open — that is a warm GPU and a flat battery for a
+   * sheet of textured paper.
+   */
+  function ensureLoop() {
+    if (prefersReduced() || isLight()) {
+      stop();
+      return;
+    }
+    state.paused = false;
+    state.lastTime = 0;
+    if (!state.raf) state.raf = window.requestAnimationFrame(step);
+  }
+
   function step(now) {
     state.raf = 0;
-    if (state.paused) return;
+    if (state.paused || isLight()) return;
     var time = now / 1000;
-    var delta = state.lastTime ? Math.min((now - state.lastTime) / 1000, 0.05) : 0;
-    state.lastTime = now;
-
-    if (isLight()) {
-      // The dataslate keeps its old behaviour: a printed field that drifts as one
-      // sheet. Wrapping in direction space keeps the population uniform without
-      // ever moving a star's depth.
-      var drift = opts.printedDrift * delta;
-      for (var i = 0; i < state.stars.length; i += 1) {
-        var star = state.stars[i];
-        if (star.pinned) continue;
-        star.u -= drift;
-        if (star.u < -1.2) star.u += 2.4;
-      }
-    }
 
     state.pointer.x += (state.pointer.tx - state.pointer.x) * 0.08;
     state.pointer.y += (state.pointer.ty - state.pointer.y) * 0.08;
@@ -715,15 +808,11 @@ function createStarfield(canvas, options) {
     if (state.started) return;
     state.started = true;
     resize();
-    if (prefersReduced()) {
-      draw(0, true);
-      return;
-    }
-    // Paint one frame before the loop starts: an empty canvas for the ~16ms
-    // until the first rAF is a flash of the html background, and a headless
-    // capture may never see that first frame at all.
-    draw(0, false);
-    state.raf = window.requestAnimationFrame(step);
+    // One frame before anything else: an empty canvas for the ~16ms until the
+    // first rAF is a flash of the html background, and a headless capture may
+    // never see that first frame at all. In light mode this is the only frame.
+    draw(0, prefersReduced());
+    ensureLoop();
   }
 
   function stop() {
@@ -752,10 +841,8 @@ function createStarfield(canvas, options) {
       state.paused = true;
       if (state.raf) window.cancelAnimationFrame(state.raf);
       state.raf = 0;
-    } else if (state.started && !prefersReduced()) {
-      state.paused = false;
-      state.lastTime = 0;
-      if (!state.raf) state.raf = window.requestAnimationFrame(step);
+    } else if (state.started) {
+      ensureLoop();
     }
   }
 
@@ -800,14 +887,15 @@ function createStarfield(canvas, options) {
       draw(0, prefersReduced());
     },
     /**
-     * Switch surface. The palette is CSS, so only the colours and the two
-     * surface behaviours change (the camera starts or stops navigating);
-     * geometry is preserved.
+     * Switch surface. The palette is CSS; what changes here is the *surface*
+     * model — the map puts a camera in the volume, the dataslate is a still
+     * display — so the loop is started or parked with it.
      */
     setMode: function (mode) {
       if (opts.mode === mode) return;
       opts.mode = mode;
       this.refresh();
+      ensureLoop();
     },
     /** Exposed for the invariant tests. */
     stats: function () {

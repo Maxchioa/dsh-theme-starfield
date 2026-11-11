@@ -24,8 +24,10 @@ field behind the app are all part of the theme.
   (cards, menus, sidebar, composer) keep opaque layer tokens.
 - **The dark surface is navigated.** Stars sit in a shallow volume and a camera
   wanders through it (two incommensurate sines per axis, a few degrees of yaw, a
-  nudge from the pointer); depth drives size, brightness and parallax. The light
-  surface pins the camera and drifts as one printed sheet.
+  nudge from the pointer); depth drives size, brightness and parallax.
+- **The light surface is a display.** It draws no stars: a mid-tone screen with
+  grain, a lamp from above and a recess into the bezel. Its animation loop is
+  parked, because a static sheet has nothing to animate.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect
   intersection. Dots behind prose are the point; lines behind prose are a bug.

@@ -37,6 +37,8 @@ function makeContext() {
     fillStyle: '#000',
     strokeStyle: '#000',
     lineWidth: 1,
+    save() {},
+    restore() {},
     setTransform() {},
     clearRect() {},
     createLinearGradient() {
@@ -45,8 +47,17 @@ function makeContext() {
     createRadialGradient() {
       return gradient;
     },
+    // The dataslate blends a noise pattern; the stub records it as an object
+    // fillStyle so the test can see that the grain was actually painted.
+    createPattern() {
+      return { _pattern: true };
+    },
+    createImageData(w, h) {
+      return { data: new Uint8ClampedArray(w * h * 4) };
+    },
+    putImageData() {},
     fillRect(x, y, w, h) {
-      skys.push({ x, y, w, h });
+      skys.push({ x, y, w, h, style: this.fillStyle });
     },
     strokeRect() {},
     beginPath() {
@@ -121,7 +132,12 @@ function makeWindow() {
     innerWidth: 1600,
     innerHeight: 1000,
     devicePixelRatio: 1,
-    requestAnimationFrame: () => 1,
+    // Counted, so a test can prove a surface holds no animation frame.
+    frames: 0,
+    requestAnimationFrame: () => {
+      win.frames += 1;
+      return 1;
+    },
     cancelAnimationFrame() {},
     setTimeout: (fn) => {
       pending.push(fn);
@@ -178,6 +194,14 @@ function run(mode, size) {
     addEventListener() {},
     removeEventListener() {},
     body: { style: {} },
+    // The dataslate builds its grain on an offscreen canvas.
+    createElement() {
+      return {
+        width: 0,
+        height: 0,
+        getContext: () => ctxStub,
+      };
+    },
   };
   global.matchMedia = win.matchMedia;
   global.getComputedStyle = () => ({ getPropertyValue: () => '' });
@@ -375,34 +399,21 @@ check('the smaller canvas still gets a full field',
 
 const light = run('light');
 check('light: engine constructed', !!light);
-check('light: the paper is painted', light && light.ctxStub._skys.length >= 1);
+check('light: the surface is painted', light && light.ctxStub._skys.length >= 1);
 
-let lightCrossings = 0;
-for (const stroke of light.ctxStub._strokes) {
-  for (let i = 1; i < stroke.points.length; i += 1) {
-    const a = stroke.points[i - 1];
-    const b = stroke.points[i];
-    for (const rect of AVOID) {
-      if (segmentHitsRect(a.x, a.y, b.x, b.y, rect)) {
-        lightCrossings += 1;
-        i = stroke.points.length;
-        break;
-      }
-    }
-  }
-}
-check('light: no stroke crosses prose either', lightCrossings === 0, String(lightCrossings));
+// The dataslate is a display, not a chart: no stars, no routes, no plus-grid.
+check('light: no stars, dots or routes are drawn',
+  light.ctxStub._fills.length === 0 && light.ctxStub._strokes.length === 0,
+  light.ctxStub._fills.length + ' dots / ' + light.ctxStub._strokes.length + ' strokes');
 
-// The dataslate is a printed sheet: the camera is pinned, so two moments far
-// apart must project identically. A navigating light surface would be a bug.
-function lightDotsAt(moment) {
-  light.ctxStub._fills.length = 0;
-  light.field.drawAt(moment);
-  return light.ctxStub._fills.map((arc) => ({ x: arc.points[0].x, y: arc.points[0].y }));
-}
-check('the dataslate does not move with the camera',
-  JSON.stringify(lightDotsAt(0)) === JSON.stringify(lightDotsAt(37)),
-  'light mode is navigating; it should be a printed sheet');
+// ...but it does have a texture: a tiled noise pattern blended over the sheet.
+const grainPasses = light.ctxStub._skys.filter((fill) => fill.style && typeof fill.style === 'object');
+check('light: the grain is painted from a pattern', grainPasses.length >= 1,
+  grainPasses.length + ' pattern fills of ' + light.ctxStub._skys.length + ' fills');
+
+// A still surface must not hold an animation frame open.
+check('light: no animation frame is requested', light.win.frames === 0,
+  light.win.frames + ' rAF calls');
 
 /* --------------------------------------------------------------- setMode */
 

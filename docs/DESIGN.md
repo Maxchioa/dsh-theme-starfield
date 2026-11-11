@@ -418,20 +418,51 @@ Two consequences worth stating plainly:
 Dark card headers now measure `#161C26` on a `#10151E` body, exactly layers 2 and
 1, instead of a stock `#2c2c2e` neutral grey.
 
-### The paper stopped being scenery
+### The light slot is a display, not a pale chart
 
-The dataslate's white wash was 20% over 62% of the viewport height, which read
-fine in a 1000px preview and, in a 1600px window, put a bright band across the
-middle of the sheet:
+The first version of the light surface was the star map with its colours flipped:
+a still field of specks on lavender paper. Against the in-game note it was wrong in
+kind, not degree — the note is a **device screen**, and everything that makes it
+one is invisible to a colour palette.
 
-```
-before:  #B0B1BE … #C9CAD2 … #B0B1BE      (25-value bulge, mid-page)
-after:   #C0C1CE … #C5C6D2 … #C0C1CC      (≈5 values, flat stock)
-```
+Three things are drawn, in [`src/field.js`](../src/field.js) `drawDataslate()`:
 
-`--sf-paper-2` moved from `#B1B3C1` to `#C0C1CE` (≈7 under paper-1) and the wash
-is now 6% over the top 46%. The bezel edge and the printed speck carry the
-"hardware" reading; the gradient stops trying to carry it.
+1. **A sheet with a lamp on it.** Brightest across the top, falling away to the
+   bottom rail, plus one soft radial source above the frame and slightly left —
+   the reference screen's falloff, which is why it reads as lit rather than filled.
+2. **Grain.** A seeded 96px noise tile, repeated and blended at 20% with
+   `overlay`. The reference is a physical display with visible fibre; without the
+   grain the surface reads as flat paint. Measured on the shipped render: grain
+   σ ≈ 2.8% of luminance, against the reference's σ ≈ 9% (which includes its
+   shading falloff).
+3. **A recess.** The screen is set into a machined body, so its edges lose light
+   before the bezel starts: a radial darkening to 16% at the corners, then the one
+   hairline the map's frame also uses.
+
+**No field, no routes, no camera.** Recolouring the map produced a pale chart; the
+note is not a chart, so the light slot draws no stars at all. The animation loop is
+parked with it — a static surface holding a `requestAnimationFrame` open is a warm
+GPU for a sheet of paper, and [`_tools/field-app.test.js`](../_tools/field-app.test.js)
+asserts that light mode requests zero frames.
+
+**The rail shares the material.** `--dsw-specific-sidebar-fill` is 94% opaque in
+light, so 6% of the grain shows through the sidebar and it reads as part of the
+device instead of a flat CSS slab beside it.
+
+**The tone moved with it.** The note's screen measures ≈ lum 147; the old paper
+was ≈ 200, which is what made a "screen" read as a pastel postcard. The light ramp
+now sits at ≈ 172 — a clear step toward the reference while keeping body text at
+≈ 5.3:1 against the slate ink. The palette moved as a whole (paper, rail, hulls,
+and the static ladder's light anchors), because a tone change in one surface token
+only makes the others look wrong.
+
+Measured with [`tools/compare-note.py`](../tools/compare-note.py):
+
+| | ours | note |
+| --- | --- | --- |
+| screen tone | `#A6A9B6`, lum 172 | `#8D919A`, lum 147 |
+| grain | 2.8% | 9.5% (incl. shading) |
+| rail | `#9CA0AD`, lum 163 | bezel `#6A6C6B` |
 
 ## Two rendering bugs the stills caught
 

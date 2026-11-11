@@ -146,6 +146,15 @@ Facts established while packaging (all verified in the shipped code):
     tuning moved the median star 6px in ten seconds, i.e. nothing. The working
     numbers are ~4px in 1s, ~16px in 5s, near stars ~3× that. Tune the amplitudes
     and frequencies at the top of `cameraAt()` and re-run the tool.
+11. **The light slot is a drawn display, not a recoloured map.** `drawDataslate()`
+    paints a sheet with a lamp, a seeded noise grain and a recess, and draws no
+    stars; `ensureLoop()` parks the rAF while the surface is light (asserted:
+    zero frames requested). The tone was moved toward the in-game note's screen
+    (≈ lum 200 → 172 of the reference's 147) across the whole light ramp — paper,
+    rail, hulls and the static ladder's light anchors — because shifting one
+    surface token alone makes the rest look wrong. Measure with
+    [`tools/compare-note.py`](../tools/compare-note.py); the harness takes
+    `?paper=#hex&paper2=#hex` for a quick tone study without touching the palette.
 10. **A client-only change does not need an app restart.** The module URL carries
     `?rev=<mtimeMs>/<size>`, so a page reload picks up a rewritten `client.js` —
     the roster's rev is what the browser caches against. Host-half changes are
