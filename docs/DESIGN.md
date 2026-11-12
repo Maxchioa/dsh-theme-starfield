@@ -464,16 +464,24 @@ snapping on every pointer event. When the pointer leaves the window
 cast falls back to the centre, where a 0.015-wide orbit and a breathing radius keep
 it from looking switched off.
 
+**The lamp has a core.** One broad gradient is a *lift*: even at 28% it reads as an
+uneven sheet rather than a source. The lamp is therefore two radials at the same
+point — a base (radius 0.40 of the frame, 22%) and a core (0.15, 20% falling
+through a mid stop). The core is what makes it read as a pool: measured 380px out
+from the cursor, luminance falls **31.8 levels**, against a corner-to-corner spread
+of 21–29. Body text stays at 4.1:1 or better everywhere it actually occurs, and
+text *under* the cursor gets better contrast, not worse.
+
 Measured with [`tools/light-distribution.py`](../tools/light-distribution.py):
 
 | frame | top-left | top-right | bottom-left | bottom-right |
 | --- | --- | --- | --- | --- |
-| cursor top-left | **177.8** | 168.2 | 168.9 | 161.6 |
-| cursor bottom-right | 168.0 | 171.6 | 164.9 | **172.7** |
-| no cursor (centre) | 172.8 | 172.1 | 168.8 | 165.2 |
+| cursor top-left | **188.8** | 166.7 | 166.3 | 160.2 |
+| cursor bottom-right | 167.1 | 167.5 | 163.3 | **184.5** |
+| no cursor (centre) | 170.9 | 168.3 | 166.2 | 161.2 |
 
-The corner nearest the cursor is the brightest corner, and the balance flips with
-it — which is the whole test of "does the light follow".
+The corner nearest the cursor is the brightest, and the balance flips with it —
+which is the whole test of "does the light follow".
 
 Two lessons, both paid for:
 

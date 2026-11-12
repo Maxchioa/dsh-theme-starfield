@@ -703,18 +703,22 @@ function createStarfield(canvas, options) {
     return {
       x: state.light.x,
       y: state.light.y,
-      // The radius breathes so a stationary cursor still gives a live surface,
-      // without ever appearing to wander off the thing being read.
-      radius: 0.55 + 0.05 * Math.sin(0.033 * t),
-      alpha: 0.14 + 0.026 * Math.sin(0.027 * t + 2.2),
+      // Two-part lamp. A single broad gradient is a *lift*: even at 28% it reads as
+      // an uneven sheet rather than a source. The core is what makes it a pool —
+      // bright where the cursor is, falling away quickly, while the base keeps the
+      // rest of the sheet from looking unlit.
+      radius: 0.40 + 0.035 * Math.sin(0.033 * t),
+      alpha: 0.22 + 0.03 * Math.sin(0.027 * t + 2.2),
+      coreRadius: 0.15 + 0.02 * Math.sin(0.041 * t + 0.7),
+      coreAlpha: 0.2 + 0.035 * Math.sin(0.037 * t + 1.1),
       // The counter-light comes from the opposite corner, out of phase, so the
       // sheen reads as one source moving over a surface rather than a pulse.
       counterX: 0.88 + 0.09 * Math.sin(0.037 * t + 3.1),
       counterY: 1.12 + 0.06 * Math.sin(0.029 * t + 1.4),
-      counterAlpha: 0.055 + 0.015 * Math.sin(0.031 * t + 0.4),
+      counterAlpha: 0.07 + 0.02 * Math.sin(0.031 * t + 0.4),
       // A broad diagonal band that slides across the sheet very slowly.
       sheenX: 0.5 + 0.5 * Math.sin(0.017 * t),
-      sheenAlpha: 0.045 + 0.015 * Math.sin(0.023 * t + 1.9),
+      sheenAlpha: 0.05 + 0.015 * Math.sin(0.023 * t + 1.9),
     };
   }
 
@@ -746,7 +750,7 @@ function createStarfield(canvas, options) {
     ctx2d.fillStyle = sheet;
     ctx2d.fillRect(0, 0, w, h);
 
-    // 2. the lamp: one soft source above the frame, biased left
+    // 2. the lamp's base: the sheet is lit, broadly
     var lamp = ctx2d.createRadialGradient(
       w * pose.x, h * pose.y, 0,
       w * pose.x, h * pose.y, Math.max(w, h) * pose.radius
@@ -754,6 +758,18 @@ function createStarfield(canvas, options) {
     lamp.addColorStop(0, 'rgba(255, 255, 255, ' + pose.alpha.toFixed(3) + ')');
     lamp.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx2d.fillStyle = lamp;
+    ctx2d.fillRect(0, 0, w, h);
+
+    // 2b. the lamp's core: bright where the source is, so the pool has a centre
+    var coreRadius = Math.max(w, h) * pose.coreRadius;
+    var core = ctx2d.createRadialGradient(
+      w * pose.x, h * pose.y, 0,
+      w * pose.x, h * pose.y, coreRadius
+    );
+    core.addColorStop(0, 'rgba(255, 255, 255, ' + pose.coreAlpha.toFixed(3) + ')');
+    core.addColorStop(0.55, 'rgba(255, 255, 255, ' + (pose.coreAlpha * 0.42).toFixed(3) + ')');
+    core.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx2d.fillStyle = core;
     ctx2d.fillRect(0, 0, w, h);
 
     // 3. the counter-light: a cool reflection from the lower right, so the sheet
@@ -796,7 +812,7 @@ function createStarfield(canvas, options) {
       w * 0.5, h * 0.46, Math.max(w, h) * 0.74
     );
     recess.addColorStop(0, 'rgba(38, 42, 52, 0)');
-    recess.addColorStop(1, 'rgba(38, 42, 52, 0.16)');
+    recess.addColorStop(1, 'rgba(38, 42, 52, 0.20)');
     ctx2d.fillStyle = recess;
     ctx2d.fillRect(0, 0, w, h);
 

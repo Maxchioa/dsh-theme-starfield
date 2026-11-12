@@ -152,9 +152,13 @@ Facts established while packaging (all verified in the shipped code):
     material is fixed — the sheet, grain and recess never move. **The lamp follows
     the cursor while the pointer is over the sheet and falls back to the centre
     when it leaves** (`pointerleave` on the root, window `blur`, document hidden),
-    eased with a 120ms time constant. The slate redraws on a timer, **not** rAF:
-    ~30fps while the lamp travels, ~12fps once settled (asserted: zero rAF calls in
-    light, a tick scheduled, lamp follows then centres, recess gradient never moves).
+    eased with a 120ms time constant. The lamp is two radials at one point — a
+    broad base and a bright core (0.15 of the frame, 20%) — because a single broad
+    gradient reads as an uneven sheet, not as a source; the core is what makes a
+    visible pool (31.8 levels of falloff over 380px). The slate redraws on a timer,
+    **not** rAF: ~30fps while the lamp travels, ~12fps once settled (asserted: zero
+    rAF calls in light, a tick scheduled, lamp follows then centres, recess
+    gradient never moves).
     Amplitudes are tuned for a 2–4 level drift over minutes; a 0.95×-viewport lamp
     measured 0.1 level and was invisible. The tone was moved toward the in-game
     note's screen (≈ lum 200 → 172 of the reference's 147) across the whole light

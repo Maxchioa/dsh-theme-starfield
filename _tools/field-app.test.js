@@ -433,8 +433,9 @@ check('light: the grain is painted from a pattern', grainPasses.length >= 1,
   grainPasses.length + ' pattern fills of ' + light.ctxStub._skys.length + ' fills');
 
 // A still *material* with a moving light: the lamp drifts, the grain and the
-// recess do not. Radials are drawn lamp, counter-light, recess — in that order —
-// so frame-to-frame the lamp must change and the recess must not.
+// recess do not. Radials are drawn lamp, core, counter-light, recess — in that
+// order — so frame-to-frame the lamp and its core must change and the recess
+// must not.
 function lightRadialsAt(moment) {
   light.ctxStub._radials.length = 0;
   light.field.drawAt(moment);
@@ -442,11 +443,14 @@ function lightRadialsAt(moment) {
 }
 const early = lightRadialsAt(0);
 const late = lightRadialsAt(40);
-check('the dataslate draws lamp, counter-light and recess', early.length === 3, String(early.length));
+check('the dataslate draws lamp, core, counter-light and recess', early.length === 4, String(early.length));
 check('the lamp moves over time', JSON.stringify(early[0]) !== JSON.stringify(late[0]),
   'the lamp is at the same place at t=0 and t=40s — the light is baked in');
-check('the counter-light moves too', JSON.stringify(early[1]) !== JSON.stringify(late[1]));
-check('the recess is geometry, so it stays put', JSON.stringify(early[2]) === JSON.stringify(late[2]),
+check('the core moves with the lamp', JSON.stringify(early[1]) !== JSON.stringify(late[1]));
+check('the core is centred on the lamp', early[0][0] === early[1][0] && early[0][1] === early[1][1],
+  'lamp at ' + JSON.stringify(early[0].slice(0, 2)) + ', core at ' + JSON.stringify(early[1].slice(0, 2)));
+check('the counter-light moves too', JSON.stringify(early[2]) !== JSON.stringify(late[2]));
+check('the recess is geometry, so it stays put', JSON.stringify(early[3]) === JSON.stringify(late[3]),
   'the recess moved; only the light should');
 
 // It also stays on a slow tick rather than a frame loop: 12fps of light on a still
