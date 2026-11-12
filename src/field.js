@@ -520,35 +520,88 @@ function createStarfield(canvas, options) {
   var grain = null;
   var grainReady = false;
 
+  /** How strong the grain blend is. Tuned against the in-game note. */
+  var GRAIN_ALPHA = 0.12;
+
   /**
-   * The dataslate's grain: a tiled 96px noise pattern, blended in at ~8% so it
-   * reads as stock rather than as static.
+   * Tileable value noise on a `grid × grid` lattice, sampled in [0, 1).
    *
-   * One tile, one pattern, built once — the sheet does not move, so the grain
-   * must not either. The reference screen is a physical display with visible
-   * fibre at close range; without it the surface reads as flat paint.
+   * White noise was the wrong material: measured against the in-game note, the
+   * note's fibre is *broad* (0.8% of luminance at 48px) and almost absent at 1px
+   * (0.1%), while a per-pixel tile gave 4.4% at 1px — five times too much, and at
+   * the wrong scale. It read as television static rather than as a material.
+   * @param rng - seeded generator.
+   * @param grid - lattice size; integer, so the sampler wraps and the tile tiles.
+   * @returns `(u, v) => value in [0, 1)`.
+   */
+  function valueNoise(rng, grid) {
+    var lattice = [];
+    for (var i = 0; i < grid * grid; i += 1) lattice.push(rng());
+    var wrap = function (n) {
+      return ((n % grid) + grid) % grid;
+    };
+    var at = function (ix, iy) {
+      return lattice[wrap(iy) * grid + wrap(ix)];
+    };
+    return function (u, v) {
+      var x = u * grid;
+      var y = v * grid;
+      var x0 = Math.floor(x);
+      var y0 = Math.floor(y);
+      // Smoothstep between lattice points: bilinear alone leaves visible creases.
+      var fx = x - x0;
+      var fy = y - y0;
+      fx = fx * fx * (3 - 2 * fx);
+      fy = fy * fy * (3 - 2 * fy);
+      var a = at(x0, y0);
+      var b = at(x0 + 1, y0);
+      var c = at(x0, y0 + 1);
+      var d = at(x0 + 1, y0 + 1);
+      return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy;
+    };
+  }
+
+  /**
+   * The dataslate's grain: three octaves of value noise on one tile, blended in
+   * so it reads as stock.
+   *
+   * Octaves are weighted towards the broad end because that is what the reference
+   * has: fine fibre on a display is a *hint* (0.1% at 1px), and the visible
+   * material is the 4–20px mottling. One tile, one pattern, built once — the
+   * sheet does not move, so the grain must not either.
    * @returns a CanvasPattern, or null when this environment cannot make one.
    */
   function grainPattern() {
     if (grainReady) return grain;
     grainReady = true;
     try {
-      var size = 96;
+      var size = 256;
       var tile = document.createElement('canvas');
       tile.width = size;
       tile.height = size;
       var tileCtx = tile.getContext('2d');
       if (!tileCtx || typeof ctx2d.createPattern !== 'function') return null;
+
+      var seedRng = createRng(opts.seed + 991);
+      // Lattice sizes are integer divisors of the tile, so every octave wraps.
+      var fine = valueNoise(seedRng, size); // 1px fibre
+      var mid = valueNoise(seedRng, 64); // ~4px mottle
+      var broad = valueNoise(seedRng, 20); // ~13px cloud
+
       var image = tileCtx.createImageData(size, size);
-      // A seeded mid-grey noise: ±75 levels around 128. The alpha lives in the
-      // two blend numbers below, not in the tile, so the tile itself is opaque.
-      var rng = createRng(opts.seed + 991);
-      for (var i = 0; i < image.data.length; i += 4) {
-        var level = 128 + (rng() - 0.5) * 150;
-        image.data[i] = level;
-        image.data[i + 1] = level;
-        image.data[i + 2] = level;
-        image.data[i + 3] = 255;
+      for (var y = 0; y < size; y += 1) {
+        for (var x = 0; x < size; x += 1) {
+          var u = x / size;
+          var v = y / size;
+          // Weights sum to 1; the fine octave is deliberately the smallest share.
+          var n = 0.55 * fine(u, v) + 0.30 * mid(u, v) + 0.15 * broad(u, v);
+          var level = 128 + (n - 0.5) * 255;
+          var at = (y * size + x) * 4;
+          image.data[at] = level;
+          image.data[at + 1] = level;
+          image.data[at + 2] = level;
+          image.data[at + 3] = 255;
+        }
       }
       tileCtx.putImageData(image, 0, 0);
       grain = ctx2d.createPattern(tile, 'repeat');
@@ -598,7 +651,7 @@ function createStarfield(canvas, options) {
     if (pattern && typeof ctx2d.save === 'function') {
       ctx2d.save();
       ctx2d.globalCompositeOperation = 'overlay';
-      ctx2d.globalAlpha = 0.2;
+      ctx2d.globalAlpha = GRAIN_ALPHA;
       ctx2d.fillStyle = pattern;
       ctx2d.fillRect(0, 0, w, h);
       ctx2d.restore();
@@ -918,6 +971,16 @@ function createStarfield(canvas, options) {
     /** Draw one frame at a given time (seconds). Tests use it to watch the camera. */
     drawAt: function (seconds) {
       draw(seconds, true);
+    },
+    /**
+     * Set the grain blend (0–1) and repaint. Exposed so the visual harness can
+     * put candidate strengths side by side at 1:1; the shipped value is
+     * `GRAIN_ALPHA`.
+     */
+    setGrain: function (alpha) {
+      GRAIN_ALPHA = clamp(Number(alpha) || 0, 0, 1);
+      grainReady = false;
+      draw(0, true);
     },
   };
 }

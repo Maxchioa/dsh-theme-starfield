@@ -414,6 +414,12 @@ node _tools/boot.test.js</code></pre>
       if (paper2) document.body.style.setProperty('--sf-paper-2', paper2);
       if (field && typeof field.refresh === 'function') field.refresh();
     }
+    // `?grain=<0..1>` puts a candidate grain strength on the real surface, so the
+    // material can be judged at 1:1 against the note instead of guessed at.
+    var grainAt = params.get('grain');
+    if (grainAt !== null && field && typeof field.setGrain === 'function') {
+      field.setGrain(Number(grainAt));
+    }
   }
 
   /* ---- the boot screen, exactly as the Host injects it -------------------

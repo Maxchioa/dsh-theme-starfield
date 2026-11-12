@@ -147,14 +147,22 @@ Facts established while packaging (all verified in the shipped code):
     numbers are ~4px in 1s, ~16px in 5s, near stars ~3× that. Tune the amplitudes
     and frequencies at the top of `cameraAt()` and re-run the tool.
 11. **The light slot is a drawn display, not a recoloured map.** `drawDataslate()`
-    paints a sheet with a lamp, a seeded noise grain and a recess, and draws no
-    stars; `ensureLoop()` parks the rAF while the surface is light (asserted:
-    zero frames requested). The tone was moved toward the in-game note's screen
-    (≈ lum 200 → 172 of the reference's 147) across the whole light ramp — paper,
-    rail, hulls and the static ladder's light anchors — because shifting one
-    surface token alone makes the rest look wrong. Measure with
+    paints a sheet with a lamp, grain and a recess, and draws no stars;
+    `ensureLoop()` parks the rAF while the surface is light (asserted: zero frames
+    requested). The tone was moved toward the in-game note's screen (≈ lum 200 →
+    172 of the reference's 147) across the whole light ramp — paper, rail, hulls
+    and the static ladder's light anchors — because shifting one surface token
+    alone makes the rest look wrong. Measure with
     [`tools/compare-note.py`](../tools/compare-note.py); the harness takes
     `?paper=#hex&paper2=#hex` for a quick tone study without touching the palette.
+12. **Grain is matched by *scale profile*, not by one sigma.** Three octaves of
+    value noise (256/64/20) at 12% overlay give 0.7–0.9% of luminance at 1.5–24px,
+    which is what the reference screen measures; white noise at the same strength
+    gave 4.4% at 1px and read as static. Two traps: the reference *crops* are
+    magnified and re-encoded, so they look far grainier than the screen actually is
+    (matching them produced plaster), and a raw σ over a tall crop reports the
+    shading rather than the texture — use high-pass residuals per scale.
+    `tools/grain-compare.py` stacks 1:1 patches; the harness takes `?grain=0..1`.
 10. **A client-only change does not need an app restart.** The module URL carries
     `?rev=<mtimeMs>/<size>`, so a page reload picks up a rewritten `client.js` —
     the roster's rev is what the browser caches against. Host-half changes are

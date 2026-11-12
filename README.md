@@ -50,10 +50,11 @@ the standalone boot page [`preview/boot.html`](preview/boot.html).
   of yaw, and a nudge from the pointer). Depth drives size, brightness and
   parallax, so the field reads as a chart being moved rather than a conveyor belt.
 - **The light surface is a display, not a pale chart.** It draws no stars at all:
-  a mid-tone screen with grain (a seeded noise tile, overlay-blended), a lamp from
-  above and a recess into the bezel, with the rail made 6% translucent so the
-  material carries into the sidebar. Its animation loop is parked — a static sheet
-  should not hold a frame open.
+  a mid-tone screen with a lamp from above, a recess into the bezel, and grain that
+  is three octaves of value noise — matched to the in-game note's measured texture
+  (0.7–0.9% of luminance at every scale from 1.5px to 24px). The rail is 6%
+  translucent so the material carries into the sidebar, and the animation loop is
+  parked: a static sheet should not hold a frame open.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect intersection —
   tested *after* projection, every frame, so it holds at every camera pose.

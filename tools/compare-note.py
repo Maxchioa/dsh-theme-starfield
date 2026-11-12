@@ -1,8 +1,10 @@
 """Compare the dataslate surface against the in-game note.
 
 The note is the reference the light slot is supposed to mimic, so the comparison is
-worth keeping as a tool: tone (mean luminance), grain amplitude (standard deviation
-of luminance, which is what "texture" means numerically), and where the light falls.
+worth keeping as a tool: tone (mean luminance) and **grain**, which is measured as
+a high-pass, not as a raw standard deviation — a crop that spans the screen's
+shading has a large σ that is mostly falloff, not texture. Subtracting a blurred
+copy isolates the fibre.
 
 usage: python tools/compare-note.py <ours.png> <note.png>
 """
@@ -10,23 +12,36 @@ from __future__ import annotations
 
 import sys
 
-from PIL import Image
+from PIL import Image, ImageFilter, ImageChops, ImageStat
+
+
+def luminance(image: Image.Image) -> Image.Image:
+    return image.convert("L")
 
 
 def stats(image: Image.Image, box, label: str) -> dict:
     crop = image.crop(box)
-    pixels = list(crop.get_flattened_data() if hasattr(crop, "get_flattened_data") else crop.getdata())
-    luminance = [sum(p[:3]) // 3 for p in pixels]
-    n = len(luminance) or 1
-    mean = sum(luminance) / n
-    variance = sum((v - mean) ** 2 for v in luminance) / n
-    sd = variance ** 0.5
-    average = tuple(sum(p[i] for p in pixels) // n for i in range(3))
-    print(
-        f"  {label:<26} #{average[0]:02X}{average[1]:02X}{average[2]:02X}"
-        f"   lum {mean:5.1f}   grain {sd:4.2f}   ({100 * sd / mean:4.1f}%)"
+    grey = luminance(crop)
+    pixels = list(grey.get_flattened_data() if hasattr(grey, "get_flattened_data") else grey.getdata())
+    n = len(pixels) or 1
+    mean = sum(pixels) / n
+
+    # Grain = what survives a blur. This is the number worth matching: a raw σ on a
+    # crop that spans the screen's shading mostly reports the shading.
+    smoothed = grey.filter(ImageFilter.GaussianBlur(radius=6))
+    detail = ImageChops.difference(grey, smoothed)
+    detail_pixels = list(
+        detail.get_flattened_data() if hasattr(detail, "get_flattened_data") else detail.getdata()
     )
-    return {"mean": mean, "sd": sd}
+    grain_sd = ImageStat.Stat(detail).stddev[0]
+
+    average = tuple(sum(p[i] for p in pixels) // n for i in range(3)) if False else None
+    rgb = crop.convert("RGB").resize((1, 1), Image.LANCZOS).getpixel((0, 0))
+    print(
+        f"  {label:<24} #{rgb[0]:02X}{rgb[1]:02X}{rgb[2]:02X}"
+        f"   lum {mean:5.1f}   grain {grain_sd:4.2f}   ({100 * grain_sd / mean:4.1f}%)"
+    )
+    return {"mean": mean, "grain": grain_sd, "grain_pct": 100 * grain_sd / mean}
 
 
 def main() -> int:
@@ -48,9 +63,7 @@ def main() -> int:
 
     print("\nthe gap that is left")
     print(f"  tone   {screen['mean']:5.1f} vs {reference['mean']:5.1f}  -> ours is {screen['mean'] - reference['mean']:+.1f} lum")
-    print(f"  grain  {100 * screen['sd'] / screen['mean']:4.1f}% vs {100 * reference['sd'] / reference['mean']:4.1f}%")
-    print("  (tone is a palette decision: the palette drives the rail, cards and")
-    print("   component fills, so moving it means moving the whole light ramp)")
+    print(f"  grain  {screen['grain_pct']:4.1f}% vs {reference['grain_pct']:4.1f}%  -> ours is {screen['grain_pct'] - reference['grain_pct']:+.1f} points")
     return 0
 
 

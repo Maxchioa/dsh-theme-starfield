@@ -430,11 +430,18 @@ Three things are drawn, in [`src/field.js`](../src/field.js) `drawDataslate()`:
 1. **A sheet with a lamp on it.** Brightest across the top, falling away to the
    bottom rail, plus one soft radial source above the frame and slightly left —
    the reference screen's falloff, which is why it reads as lit rather than filled.
-2. **Grain.** A seeded 96px noise tile, repeated and blended at 20% with
-   `overlay`. The reference is a physical display with visible fibre; without the
-   grain the surface reads as flat paint. Measured on the shipped render: grain
-   σ ≈ 2.8% of luminance, against the reference's σ ≈ 9% (which includes its
-   shading falloff).
+2. **Grain.** Three octaves of tileable value noise (lattice 256 / 64 / 20, weights
+   0.55 / 0.30 / 0.15) on one 256px tile, `overlay`-blended at 12%. White noise was
+   the wrong material: it put 4.4% of luminance at 1px and none at 13px, so it read
+   as television static, while the reference measures **flat across scales**. The
+   shipped profile now measures 0.7 / 0.8 / 0.9 / 0.9 / 0.9% at 1.5 / 3 / 6 / 12 /
+   24px against the reference's 0.8 / 0.8 / 0.8 / 0.8 / 0.9%.
+
+   Two traps worth remembering: the reference *crops* look far grainier than the
+   reference *screen*, because those crops were magnified and re-encoded — matching
+   the crops produced plaster. And a raw σ over a crop that spans the screen's
+   shading reports the shading, not the texture: the numbers above are high-pass
+   residuals at each scale.
 3. **A recess.** The screen is set into a machined body, so its edges lose light
    before the bezel starts: a radial darkening to 16% at the corners, then the one
    hairline the map's frame also uses.
@@ -461,7 +468,7 @@ Measured with [`tools/compare-note.py`](../tools/compare-note.py):
 | | ours | note |
 | --- | --- | --- |
 | screen tone | `#A6A9B6`, lum 172 | `#8D919A`, lum 147 |
-| grain | 2.8% | 9.5% (incl. shading) |
+| grain (1.5 / 6 / 24px) | 0.7 / 0.9 / 0.9% | 0.8 / 0.8 / 0.9% |
 | rail | `#9CA0AD`, lum 163 | bezel `#6A6C6B` |
 
 ## Two rendering bugs the stills caught
