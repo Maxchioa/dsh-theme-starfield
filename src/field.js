@@ -174,6 +174,9 @@ function createStarfield(canvas, options) {
     rings: [],
     pointer: { x: 0, y: 0, tx: 0, ty: 0 },
     raf: 0,
+    // Timer id for the dataslate's slow light tick (it deliberately does not use
+    // requestAnimationFrame — see ensureLoop).
+    lightTimer: 0,
     lastTime: 0,
     started: false,
     paused: false,
@@ -623,9 +626,62 @@ function createStarfield(canvas, options) {
    * There is deliberately no star field here. Recolouring the map for the light
    * slot would have produced a pale chart; the note is not a chart.
    */
-  function drawDataslate() {
+  /**
+   * Where the light is, at a moment in time.
+   *
+   * The first version baked the lamp into a single frame, which is why the slate
+   * read as a photograph of a screen rather than a screen. A lamp is a *position*:
+   * it drifts on two slow incommensurate sines, it brightens and dims a little as
+   * it moves, and the pointer pulls it a couple of percent — the same "someone is
+   * holding this" cue the map's camera gives. The periods are long (30–150s) on
+   * purpose: a reading surface may be alive, it may not be busy.
+   *
+   * In direction units of the viewport, with the light allowed to sit outside the
+   * frame: a source *above* the screen lights it more plausibly than one on it.
+   * @param t - seconds since the field started.
+   * @returns the lamp, the counter-light and the sheen for this moment.
+   */
+  function lightPose(t) {
+    var px = state.pointer;
+    return {
+      x: 0.42 + 0.14 * Math.sin(0.062 * t) + 0.05 * Math.sin(0.021 * t + 1.7) + px.x * 0.012,
+      y: -0.12 + 0.07 * Math.sin(0.043 * t + 0.9) + px.y * 0.01,
+      // The first tuning used a source 0.95× the viewport wide, which is a lift,
+      // not a light: moving it changed local luminance by 0.1 level and the effect
+      // was invisible. A tighter, slightly stronger source is what makes the drift
+      // read (measured with tools/light-distribution.py).
+      radius: 0.55 + 0.05 * Math.sin(0.033 * t),
+      alpha: 0.14 + 0.026 * Math.sin(0.027 * t + 2.2),
+      // The counter-light comes from the opposite corner, out of phase, so the
+      // sheen reads as one source moving over a surface rather than a pulse.
+      counterX: 0.88 + 0.09 * Math.sin(0.037 * t + 3.1),
+      counterY: 1.12 + 0.06 * Math.sin(0.029 * t + 1.4),
+      counterAlpha: 0.055 + 0.015 * Math.sin(0.031 * t + 0.4),
+      // A broad diagonal band that slides across the sheet very slowly.
+      sheenX: 0.5 + 0.5 * Math.sin(0.017 * t),
+      sheenAlpha: 0.045 + 0.015 * Math.sin(0.023 * t + 1.9),
+    };
+  }
+
+  /**
+   * The dataslate surface, taken from the in-game note rather than from the map.
+   *
+   * The note is a display, not paper: light falls on it from above, it has grain,
+   * and it sits recessed inside a machined bezel so its edges lose the light. That
+   * is the whole difference between "a light theme" and "a slate you are holding",
+   * and none of it is expressible as a palette token — which is why it is drawn.
+   *
+   * The sheet, the grain and the recess are fixed: the material does not move. Only
+   * the light does, which is what makes the grain read as *under* something.
+   *
+   * There is deliberately no star field here. Recolouring the map for the light
+   * slot would have produced a pale chart; the note is not a chart.
+   * @param t - seconds since the field started.
+   */
+  function drawDataslate(t) {
     var w = state.width;
     var h = state.height;
+    var pose = lightPose(t);
 
     // 1. the sheet: brightest across the top, falling away toward the bottom rail
     var sheet = ctx2d.createLinearGradient(0, 0, 0, h);
@@ -635,18 +691,39 @@ function createStarfield(canvas, options) {
     ctx2d.fillStyle = sheet;
     ctx2d.fillRect(0, 0, w, h);
 
-    // 2. the lamp: one soft source above the frame, biased left, exactly like the
-    //    reference screen's falloff
+    // 2. the lamp: one soft source above the frame, biased left
     var lamp = ctx2d.createRadialGradient(
-      w * 0.44, -h * 0.16, 0,
-      w * 0.44, -h * 0.16, Math.max(w, h) * 0.95
+      w * pose.x, h * pose.y, 0,
+      w * pose.x, h * pose.y, Math.max(w, h) * pose.radius
     );
-    lamp.addColorStop(0, 'rgba(255, 255, 255, 0.10)');
+    lamp.addColorStop(0, 'rgba(255, 255, 255, ' + pose.alpha.toFixed(3) + ')');
     lamp.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx2d.fillStyle = lamp;
     ctx2d.fillRect(0, 0, w, h);
 
-    // 3. the grain
+    // 3. the counter-light: a cool reflection from the lower right, so the sheet
+    //    has two sources and the movement between them is legible
+    var counter = ctx2d.createRadialGradient(
+      w * pose.counterX, h * pose.counterY, 0,
+      w * pose.counterX, h * pose.counterY, Math.max(w, h) * 0.46
+    );
+    counter.addColorStop(0, 'rgba(214, 226, 255, ' + pose.counterAlpha.toFixed(3) + ')');
+    counter.addColorStop(1, 'rgba(214, 226, 255, 0)');
+    ctx2d.fillStyle = counter;
+    ctx2d.fillRect(0, 0, w, h);
+
+    // 4. the sheen: a diagonal band sliding slowly across the sheet
+    var sheen = ctx2d.createLinearGradient(
+      w * (pose.sheenX - 0.34), 0,
+      w * (pose.sheenX + 0.34), h
+    );
+    sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    sheen.addColorStop(0.5, 'rgba(255, 255, 255, ' + pose.sheenAlpha.toFixed(3) + ')');
+    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx2d.fillStyle = sheen;
+    ctx2d.fillRect(0, 0, w, h);
+
+    // 5. the grain: fixed in the material, so the light moves *over* it
     var pattern = grainPattern();
     if (pattern && typeof ctx2d.save === 'function') {
       ctx2d.save();
@@ -657,8 +734,8 @@ function createStarfield(canvas, options) {
       ctx2d.restore();
     }
 
-    // 4. the recess: the screen is set into the body, so its edges lose light
-    //    before the bezel starts
+    // 6. the recess: the screen is set into the body, so its edges lose light
+    //    before the bezel starts. Fixed, like the grain — this is geometry.
     var recess = ctx2d.createRadialGradient(
       w * 0.5, h * 0.46, Math.min(w, h) * 0.30,
       w * 0.5, h * 0.46, Math.max(w, h) * 0.74
@@ -668,7 +745,7 @@ function createStarfield(canvas, options) {
     ctx2d.fillStyle = recess;
     ctx2d.fillRect(0, 0, w, h);
 
-    // 5. the screen edge: one hairline, the same one the map's frame has
+    // 7. the screen edge: one hairline, the same one the map's frame has
     ctx2d.strokeStyle = 'rgba(52, 56, 66, 0.34)';
     ctx2d.lineWidth = 2;
     ctx2d.strokeRect(1, 1, w - 2, h - 2);
@@ -785,10 +862,10 @@ function createStarfield(canvas, options) {
   }
 
   function draw(time, staticFrame) {
-    // The light slot is not a chart: it is a display. There is no field, no route
-    // and no camera — just the surface the note is printed on.
+    // The light slot is not a chart: it is a display. No field, no route, no
+    // camera — the sheet and the light that moves over it.
     if (isLight()) {
-      drawDataslate();
+      drawDataslate(time);
       return;
     }
 
@@ -831,18 +908,64 @@ function createStarfield(canvas, options) {
   /* ------------------------------------------------------------------- loop */
 
   /**
-   * The map moves; the slates does not. A static surface must not hold a
-   * requestAnimationFrame loop open — that is a warm GPU and a flat battery for a
-   * sheet of textured paper.
+   * The map runs at frame rate; the slate runs on a slow tick.
+   *
+   * The dataslate is alive now — the lamp drifts — but it must not cost a 60fps
+   * canvas: the light moves a pixel or two per second, so 12fps is smooth for it
+   * and leaves the main thread alone for the transcript. Reduced motion parks
+   * everything, as before.
    */
+  var LIGHT_TICK_MS = 83;
+
+  function nowSeconds() {
+    if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
+      return performance.now() / 1000;
+    }
+    return Date.now() / 1000;
+  }
+
+  function lightTick() {
+    state.lightTimer = 0;
+    if (state.paused || !isLight() || prefersReduced()) return;
+    state.pointer.x += (state.pointer.tx - state.pointer.x) * 0.08;
+    state.pointer.y += (state.pointer.ty - state.pointer.y) * 0.08;
+    draw(nowSeconds(), false);
+    scheduleLight();
+  }
+
+  function scheduleLight() {
+    if (state.lightTimer) return;
+    state.lightTimer = window.setTimeout(lightTick, LIGHT_TICK_MS);
+  }
+
   function ensureLoop() {
-    if (prefersReduced() || isLight()) {
+    if (prefersReduced()) {
       stop();
       return;
     }
+    if (isLight()) {
+      // No requestAnimationFrame here: the surface is a slow light on a still
+      // sheet, and a 60fps loop for it would be a warm GPU for nothing. Any map
+      // loop still running is retired first.
+      if (state.raf) {
+        window.cancelAnimationFrame(state.raf);
+        state.raf = 0;
+      }
+      if (!state.lightTimer) {
+        draw(nowSeconds(), false);
+        scheduleLight();
+      }
+      return;
+    }
+    stopLightTick();
     state.paused = false;
     state.lastTime = 0;
     if (!state.raf) state.raf = window.requestAnimationFrame(step);
+  }
+
+  function stopLightTick() {
+    if (state.lightTimer) window.clearTimeout(state.lightTimer);
+    state.lightTimer = 0;
   }
 
   function step(now) {
@@ -863,7 +986,7 @@ function createStarfield(canvas, options) {
     resize();
     // One frame before anything else: an empty canvas for the ~16ms until the
     // first rAF is a flash of the html background, and a headless capture may
-    // never see that first frame at all. In light mode this is the only frame.
+    // never see that first frame at all.
     draw(0, prefersReduced());
     ensureLoop();
   }
@@ -871,6 +994,7 @@ function createStarfield(canvas, options) {
   function stop() {
     if (state.raf) window.cancelAnimationFrame(state.raf);
     state.raf = 0;
+    stopLightTick();
     state.started = false;
   }
 
@@ -973,6 +1097,26 @@ function createStarfield(canvas, options) {
       draw(seconds, true);
     },
     /**
+     * Stop both loops without tearing the field down.
+     *
+     * A capture has to be able to hold one frame: the dataslate's light tick
+     * repaints every ~83ms, so a "frozen" capture otherwise lands on whatever the
+     * tick drew last, which is how three `?t=` screenshots came back identical.
+     */
+    pause: function () {
+      state.paused = true;
+      stopLightTick();
+      if (state.raf) {
+        window.cancelAnimationFrame(state.raf);
+        state.raf = 0;
+      }
+    },
+    /** Restart whichever loop this surface uses (after pause). */
+    resume: function () {
+      state.paused = false;
+      ensureLoop();
+    },
+    /**
      * Set the grain blend (0–1) and repaint. Exposed so the visual harness can
      * put candidate strengths side by side at 1:1; the shipped value is
      * `GRAIN_ALPHA`.
@@ -985,4 +1129,11 @@ function createStarfield(canvas, options) {
   };
 }
 
-module.exports = { createStarfield: createStarfield, segmentHitsRect: segmentHitsRect, strokeBlocked: strokeBlocked, Z_NEAR: Z_NEAR, Z_FAR: Z_FAR };
+module.exports = {
+  createStarfield: createStarfield,
+  segmentHitsRect: segmentHitsRect,
+  strokeBlocked: strokeBlocked,
+  circleHitsRect: circleHitsRect,
+  Z_NEAR: Z_NEAR,
+  Z_FAR: Z_FAR,
+};

@@ -430,6 +430,8 @@ Three things are drawn, in [`src/field.js`](../src/field.js) `drawDataslate()`:
 1. **A sheet with a lamp on it.** Brightest across the top, falling away to the
    bottom rail, plus one soft radial source above the frame and slightly left —
    the reference screen's falloff, which is why it reads as lit rather than filled.
+   The lamp is a *moving pose*, with a cooler counter-source and a sliding sheen;
+   see "The light moves; the material does not" below.
 2. **Grain.** Three octaves of tileable value noise (lattice 256 / 64 / 20, weights
    0.55 / 0.30 / 0.15) on one 256px tile, `overlay`-blended at 12%. White noise was
    the wrong material: it put 4.4% of luminance at 1px and none at 13px, so it read
@@ -447,10 +449,38 @@ Three things are drawn, in [`src/field.js`](../src/field.js) `drawDataslate()`:
    hairline the map's frame also uses.
 
 **No field, no routes, no camera.** Recolouring the map produced a pale chart; the
-note is not a chart, so the light slot draws no stars at all. The animation loop is
-parked with it — a static surface holding a `requestAnimationFrame` open is a warm
-GPU for a sheet of paper, and [`_tools/field-app.test.js`](../_tools/field-app.test.js)
-asserts that light mode requests zero frames.
+note is not a chart, so the light slot draws no stars at all.
+
+**The light moves; the material does not.** The lamp, the counter-light and the
+sheen are a *pose* (`lightPose(t)`), not constants: two incommensurate sines per
+position give a slow wander, the pointer pulls a couple of percent, and a second,
+cooler source sits opposite so the movement reads as one light moving over a
+surface rather than a pulse. The sheet, the grain and the recess stay fixed — they
+are the object; only the light is the room.
+
+Measured with [`tools/light-distribution.py`](../tools/light-distribution.py), the
+corner of the sheet changes by 2–4 levels of luminance over a couple of minutes,
+and the *balance* between corners swings more than that: the top-left is the
+brightest corner at t=0 and the top-right is by t=20s. That is the amplitude worth
+having — visible if you look, never something that moves while you read a line.
+
+Two lessons, both paid for:
+
+1. **A light 0.95× the viewport wide is a lift, not a light.** The first pose moved
+   a 1500px-radius gradient by 400px and changed local luminance by **0.1 level** —
+   invisible. The source is now 0.55× and stronger; that is what makes the drift
+   read.
+2. **A moving surface cannot be captured without pausing it.** The light tick
+   repaints every 83ms, so three `?t=` screenshots came back *identical* — the
+   capture landed on whatever the tick drew last. The controller now has `pause()`,
+   and the harness uses it before drawing a held frame.
+
+**The tick, not a loop.** The dataslate redraws on a ~12fps timer, not on
+`requestAnimationFrame`: the light moves a pixel or two per second, so frame-rate
+would be a warm GPU for nothing. [`_tools/field-app.test.js`](../_tools/field-app.test.js)
+asserts the light slot requests **zero** animation frames, that a tick *is*
+scheduled, that the lamp's gradient moves between two moments, and that the recess
+gradient does not.
 
 **The rail shares the material.** `--dsw-specific-sidebar-fill` is 94% opaque in
 light, so 6% of the grain shows through the sidebar and it reads as part of the

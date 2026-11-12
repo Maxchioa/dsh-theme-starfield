@@ -147,14 +147,21 @@ Facts established while packaging (all verified in the shipped code):
     numbers are ~4px in 1s, ~16px in 5s, near stars ~3× that. Tune the amplitudes
     and frequencies at the top of `cameraAt()` and re-run the tool.
 11. **The light slot is a drawn display, not a recoloured map.** `drawDataslate()`
-    paints a sheet with a lamp, grain and a recess, and draws no stars;
-    `ensureLoop()` parks the rAF while the surface is light (asserted: zero frames
-    requested). The tone was moved toward the in-game note's screen (≈ lum 200 →
-    172 of the reference's 147) across the whole light ramp — paper, rail, hulls
-    and the static ladder's light anchors — because shifting one surface token
-    alone makes the rest look wrong. Measure with
-    [`tools/compare-note.py`](../tools/compare-note.py); the harness takes
-    `?paper=#hex&paper2=#hex` for a quick tone study without touching the palette.
+    paints a sheet, a *moving* lamp with a counter-light and a sliding sheen, grain
+    and a recess; it draws no stars. The light is a pose (`lightPose(t)`), the
+    material is fixed — the sheet, grain and recess never move. The slate redraws
+    on a ~12fps timer, **not** rAF (asserted: zero rAF calls in light, one tick
+    scheduled, lamp gradient moves between moments, recess gradient does not).
+    Amplitudes are tuned for a 2–4 level drift over minutes; a 0.95×-viewport lamp
+    measured 0.1 level and was invisible. The tone was moved toward the in-game
+    note's screen (≈ lum 200 → 172 of the reference's 147) across the whole light
+    ramp — paper, rail, hulls and the static ladder's light anchors — because
+    shifting one surface token alone makes the rest look wrong. Measure with
+    [`tools/compare-note.py`](../tools/compare-note.py) and
+    [`tools/light-distribution.py`](../tools/light-distribution.py); the harness
+    takes `?paper=#hex&paper2=#hex` for a tone study and `?t=<seconds>` for a held
+    frame (**the controller must be paused first — the light tick repaints every
+    83ms and otherwise overwrites the frozen frame; `pause()` exists for this**).
 12. **Grain is matched by *scale profile*, not by one sigma.** Three octaves of
     value noise (256/64/20) at 12% overlay give 0.7–0.9% of luminance at 1.5–24px,
     which is what the reference screen measures; white noise at the same strength

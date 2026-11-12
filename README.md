@@ -49,12 +49,13 @@ the standalone boot page [`preview/boot.html`](preview/boot.html).
   a camera wanders through it (two incommensurate sines per axis plus a few degrees
   of yaw, and a nudge from the pointer). Depth drives size, brightness and
   parallax, so the field reads as a chart being moved rather than a conveyor belt.
-- **The light surface is a display, not a pale chart.** It draws no stars at all:
-  a mid-tone screen with a lamp from above, a recess into the bezel, and grain that
-  is three octaves of value noise — matched to the in-game note's measured texture
-  (0.7–0.9% of luminance at every scale from 1.5px to 24px). The rail is 6%
-  translucent so the material carries into the sidebar, and the animation loop is
-  parked: a static sheet should not hold a frame open.
+- **The light surface is a display, not a pale chart.** It draws no stars: a
+  mid-tone sheet lit by a **moving lamp** (a cooler counter-source and a sliding
+  sheen, drifting on slow sines, nudged by the pointer), with grain that is three
+  octaves of value noise — matched to the in-game note's measured texture (0.7–0.9%
+  of luminance at every scale from 1.5px to 24px). The material stays still while
+  the light moves, the rail is 6% translucent so it shares the grain, and the
+  surface redraws on a ~12fps timer rather than a frame loop.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect intersection —
   tested *after* projection, every frame, so it holds at every camera pose.

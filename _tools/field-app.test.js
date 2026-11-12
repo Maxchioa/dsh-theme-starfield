@@ -25,6 +25,7 @@ function makeContext() {
   const strokes = [];
   const fills = [];
   const skys = [];
+  const radials = [];
   let path = [];
   let cursor = null;
 
@@ -44,7 +45,10 @@ function makeContext() {
     createLinearGradient() {
       return gradient;
     },
-    createRadialGradient() {
+    // Recorded with its arguments: the dataslate's lamp is a radial gradient, and
+    // "the light moves" means those numbers change between frames.
+    createRadialGradient(x0, y0, r0, x1, y1, r1) {
+      radials.push([x0, y0, r0, x1, y1, r1]);
       return gradient;
     },
     // The dataslate blends a noise pattern; the stub records it as an object
@@ -95,6 +99,7 @@ function makeContext() {
     _strokes: strokes,
     _fills: fills,
     _skys: skys,
+    _radials: radials,
   };
   return ctx;
 }
@@ -132,14 +137,19 @@ function makeWindow() {
     innerWidth: 1600,
     innerHeight: 1000,
     devicePixelRatio: 1,
-    // Counted, so a test can prove a surface holds no animation frame.
+    // Counted, so a test can prove which surface holds which kind of loop.
     frames: 0,
+    timers: [],
     requestAnimationFrame: () => {
       win.frames += 1;
       return 1;
     },
     cancelAnimationFrame() {},
+
     setTimeout: (fn) => {
+      // Kept in order, so a test can see *that* a light tick was scheduled without
+      // running it (running it would recurse forever).
+      win.timers.push(fn);
       pending.push(fn);
       return pending.length;
     },
@@ -411,9 +421,29 @@ const grainPasses = light.ctxStub._skys.filter((fill) => fill.style && typeof fi
 check('light: the grain is painted from a pattern', grainPasses.length >= 1,
   grainPasses.length + ' pattern fills of ' + light.ctxStub._skys.length + ' fills');
 
-// A still surface must not hold an animation frame open.
-check('light: no animation frame is requested', light.win.frames === 0,
+// A still *material* with a moving light: the lamp drifts, the grain and the
+// recess do not. Radials are drawn lamp, counter-light, recess — in that order —
+// so frame-to-frame the lamp must change and the recess must not.
+function lightRadialsAt(moment) {
+  light.ctxStub._radials.length = 0;
+  light.field.drawAt(moment);
+  return light.ctxStub._radials.slice();
+}
+const early = lightRadialsAt(0);
+const late = lightRadialsAt(40);
+check('the dataslate draws lamp, counter-light and recess', early.length === 3, String(early.length));
+check('the lamp moves over time', JSON.stringify(early[0]) !== JSON.stringify(late[0]),
+  'the lamp is at the same place at t=0 and t=40s — the light is baked in');
+check('the counter-light moves too', JSON.stringify(early[1]) !== JSON.stringify(late[1]));
+check('the recess is geometry, so it stays put', JSON.stringify(early[2]) === JSON.stringify(late[2]),
+  'the recess moved; only the light should');
+
+// It also stays on a slow tick rather than a frame loop: 12fps of light on a still
+// sheet, and zero rAF calls in the light slot.
+check('light: animation runs on a timer, not on rAF', light.win.frames === 0,
   light.win.frames + ' rAF calls');
+check('light: a light tick is scheduled', light.win.timers.length > 0,
+  JSON.stringify(light.win.timers));
 
 /* --------------------------------------------------------------- setMode */
 
@@ -433,5 +463,5 @@ if (failures.length) {
 console.log(
   'PASS â€” ' + longLines + ' long strokes, 0 crossing ' + AVOID.length + ' exclusion rects, ' +
   stats.stars + ' stars, ' + stats.edges + ' routes, ' + stats.rings + ' waypoints, ' +
-  'camera navigates / paper still'
+  'camera navigates / light drifts'
 );

@@ -25,9 +25,9 @@ field behind the app are all part of the theme.
 - **The dark surface is navigated.** Stars sit in a shallow volume and a camera
   wanders through it (two incommensurate sines per axis, a few degrees of yaw, a
   nudge from the pointer); depth drives size, brightness and parallax.
-- **The light surface is a display.** It draws no stars: a mid-tone screen with
-  grain, a lamp from above and a recess into the bezel. Its animation loop is
-  parked, because a static sheet has nothing to animate.
+- **The light surface is a display.** It draws no stars: a mid-tone sheet with
+  grain and a recess, lit by a lamp that drifts slowly (with a counter-light and a
+  sliding sheen). The material is fixed; the light moves.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect
   intersection. Dots behind prose are the point; lines behind prose are a bug.
