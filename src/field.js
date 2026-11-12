@@ -172,7 +172,12 @@ function createStarfield(canvas, options) {
     edges: [],
     crosshairs: [],
     rings: [],
-    pointer: { x: 0, y: 0, tx: 0, ty: 0 },
+    pointer: { x: 0, y: 0, tx: 0, ty: 0, in: false },
+    // Where the dataslate's lamp currently is, eased towards lightTarget(). Starts
+    // centred: with no pointer over the sheet, the light is cast at the centre.
+    light: { x: 0.5, y: 0.46 },
+    // Timestamp of the previous light tick, for frame-rate independent easing.
+    lastLightTick: 0,
     raf: 0,
     // Timer id for the dataslate's slow light tick (it deliberately does not use
     // requestAnimationFrame — see ensureLoop).
@@ -641,15 +646,65 @@ function createStarfield(canvas, options) {
    * @param t - seconds since the field started.
    * @returns the lamp, the counter-light and the sheen for this moment.
    */
-  function lightPose(t) {
-    var px = state.pointer;
+  /**
+   * Where the lamp *wants* to be, right now.
+   *
+   * The cursor is the lamp when it is over the sheet: the light is held, not
+   * merely nudged. With the pointer out of bounds (left the window, or the window
+   * lost focus) the cast falls back to the centre of the sheet, and a very slow
+   * orbit plus a breathing radius keep the idle surface from looking frozen.
+   *
+   * In fractions of the viewport, so the same pose survives a resize.
+   * @param t - seconds since the field started.
+   * @returns `{ x, y }` in 0..1 of the viewport.
+   */
+  function lightTarget(t) {
+    if (!state.pointer.in || prefersReduced()) {
+      return {
+        x: 0.5 + 0.015 * Math.sin(0.05 * t),
+        y: 0.46 + 0.01 * Math.sin(0.037 * t + 1.3),
+      };
+    }
+    // A little inset from the edges, so the pool of light is still a pool when the
+    // cursor is against the bezel.
     return {
-      x: 0.42 + 0.14 * Math.sin(0.062 * t) + 0.05 * Math.sin(0.021 * t + 1.7) + px.x * 0.012,
-      y: -0.12 + 0.07 * Math.sin(0.043 * t + 0.9) + px.y * 0.01,
-      // The first tuning used a source 0.95× the viewport wide, which is a lift,
-      // not a light: moving it changed local luminance by 0.1 level and the effect
-      // was invisible. A tighter, slightly stronger source is what makes the drift
-      // read (measured with tools/light-distribution.py).
+      x: clamp(0.5 + state.pointer.x * 0.5, 0.04, 0.96),
+      y: clamp(0.5 + state.pointer.y * 0.5, 0.04, 0.96),
+    };
+  }
+
+  /** Exponential approach that does not depend on the frame rate. */
+  function approach(current, target, dt, tau) {
+    var k = 1 - Math.exp(-dt / tau);
+    return current + (target - current) * k;
+  }
+
+  /**
+   * Advance the light by `dt` seconds, eased. Called from the light tick, so the
+   * pole follows the cursor smoothly instead of snapping on every pointer event.
+   */
+  function advanceLight(t, dt) {
+    var target = lightTarget(t);
+    var tau = 0.12;
+    state.light.x = approach(state.light.x, target.x, dt, tau);
+    state.light.y = approach(state.light.y, target.y, dt, tau);
+  }
+
+  /**
+   * The dataslate's light, for this moment.
+   *
+   * `state.light` is where the lamp currently *is* (eased); the rest is ambience
+   * that never stops: a breathing radius and intensity, a counter-light in the
+   * opposite corner, and a sheen sliding across the sheet.
+   * @param t - seconds since the field started.
+   * @returns the lamp, the counter-light and the sheen for this moment.
+   */
+  function lightPose(t) {
+    return {
+      x: state.light.x,
+      y: state.light.y,
+      // The radius breathes so a stationary cursor still gives a live surface,
+      // without ever appearing to wander off the thing being read.
       radius: 0.55 + 0.05 * Math.sin(0.033 * t),
       alpha: 0.14 + 0.026 * Math.sin(0.027 * t + 2.2),
       // The counter-light comes from the opposite corner, out of phase, so the
@@ -927,15 +982,27 @@ function createStarfield(canvas, options) {
   function lightTick() {
     state.lightTimer = 0;
     if (state.paused || !isLight() || prefersReduced()) return;
-    state.pointer.x += (state.pointer.tx - state.pointer.x) * 0.08;
-    state.pointer.y += (state.pointer.ty - state.pointer.y) * 0.08;
-    draw(nowSeconds(), false);
+    var now = nowSeconds();
+    var dt = state.lastLightTick ? clamp(now - state.lastLightTick, 0.001, 0.25) : 0.08;
+    state.lastLightTick = now;
+    state.pointer.x = approach(state.pointer.x, state.pointer.tx, dt, 0.07);
+    state.pointer.y = approach(state.pointer.y, state.pointer.ty, dt, 0.07);
+    advanceLight(now, dt);
+    draw(now, false);
     scheduleLight();
   }
 
+  /**
+   * The slate does not need 12fps while the light is settled, and it does need
+   * more while the cursor is dragging it: the tick is fast while the lamp is
+   * still travelling to the pointer and slow once it has arrived.
+   */
   function scheduleLight() {
     if (state.lightTimer) return;
-    state.lightTimer = window.setTimeout(lightTick, LIGHT_TICK_MS);
+    var target = lightTarget(nowSeconds());
+    var travel = Math.abs(target.x - state.light.x) + Math.abs(target.y - state.light.y);
+    var delay = travel > 0.004 ? 33 : LIGHT_TICK_MS;
+    state.lightTimer = window.setTimeout(lightTick, delay);
   }
 
   function ensureLoop() {
@@ -1009,8 +1076,20 @@ function createStarfield(canvas, options) {
   }
 
   function onPointerMove(event) {
-    state.pointer.tx = (event.clientX / Math.max(1, state.width) - 0.5) * 2;
-    state.pointer.ty = (event.clientY / Math.max(1, state.height) - 0.5) * 2;
+    state.pointer.tx = clamp((event.clientX / Math.max(1, state.width) - 0.5) * 2, -1, 1);
+    state.pointer.ty = clamp((event.clientY / Math.max(1, state.height) - 0.5) * 2, -1, 1);
+    // Any move means the pointer is over the sheet, which is what puts the lamp
+    // under it: the light follows the cursor while it is in bounds.
+    state.pointer.in = true;
+  }
+
+  /** The pointer left the window (or the window lost focus): cast at the centre. */
+  function onPointerOut() {
+    state.pointer.in = false;
+  }
+
+  function onPointerEnter() {
+    state.pointer.in = true;
   }
 
   function onVisibility() {
@@ -1018,6 +1097,8 @@ function createStarfield(canvas, options) {
       state.paused = true;
       if (state.raf) window.cancelAnimationFrame(state.raf);
       state.raf = 0;
+      // A hidden window has no cursor over it, so the light goes back to centre.
+      state.pointer.in = false;
     } else if (state.started) {
       ensureLoop();
     }
@@ -1031,7 +1112,15 @@ function createStarfield(canvas, options) {
 
   window.addEventListener('resize', onResize);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('blur', onPointerOut);
   document.addEventListener('visibilitychange', onVisibility);
+  // `pointerleave` on the root fires when the pointer leaves the window; the
+  // mousemove/blur pair covers the cases where that event does not.
+  var rootElement = document.documentElement;
+  if (rootElement && typeof rootElement.addEventListener === 'function') {
+    rootElement.addEventListener('pointerleave', onPointerOut);
+    rootElement.addEventListener('pointerenter', onPointerEnter);
+  }
   if (reduceMq) {
     if (reduceMq.addEventListener) reduceMq.addEventListener('change', onReduceChange);
     else if (reduceMq.addListener) reduceMq.addListener(onReduceChange);
@@ -1044,7 +1133,13 @@ function createStarfield(canvas, options) {
       stop();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('blur', onPointerOut);
       document.removeEventListener('visibilitychange', onVisibility);
+      var rootElement = document.documentElement;
+      if (rootElement && typeof rootElement.removeEventListener === 'function') {
+        rootElement.removeEventListener('pointerleave', onPointerOut);
+        rootElement.removeEventListener('pointerenter', onPointerEnter);
+      }
       if (reduceMq) {
         if (reduceMq.removeEventListener) reduceMq.removeEventListener('change', onReduceChange);
         else if (reduceMq.removeListener) reduceMq.removeListener(onReduceChange);
@@ -1094,6 +1189,13 @@ function createStarfield(canvas, options) {
     },
     /** Draw one frame at a given time (seconds). Tests use it to watch the camera. */
     drawAt: function (seconds) {
+      // Settle first: a held frame must show where the light belongs for the
+      // current pointer, not where an easing left it mid-flight.
+      state.pointer.x = state.pointer.tx;
+      state.pointer.y = state.pointer.ty;
+      var target = lightTarget(seconds);
+      state.light.x = target.x;
+      state.light.y = target.y;
       draw(seconds, true);
     },
     /**

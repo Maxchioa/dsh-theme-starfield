@@ -452,35 +452,48 @@ Three things are drawn, in [`src/field.js`](../src/field.js) `drawDataslate()`:
 note is not a chart, so the light slot draws no stars at all.
 
 **The light moves; the material does not.** The lamp, the counter-light and the
-sheen are a *pose* (`lightPose(t)`), not constants: two incommensurate sines per
-position give a slow wander, the pointer pulls a couple of percent, and a second,
-cooler source sits opposite so the movement reads as one light moving over a
-surface rather than a pulse. The sheet, the grain and the recess stay fixed — they
-are the object; only the light is the room.
+sheen are a *pose* (`lightPose(t)`), not constants. The sheet, the grain and the
+recess stay fixed — they are the object; the light is the room.
 
-Measured with [`tools/light-distribution.py`](../tools/light-distribution.py), the
-corner of the sheet changes by 2–4 levels of luminance over a couple of minutes,
-and the *balance* between corners swings more than that: the top-left is the
-brightest corner at t=0 and the top-right is by t=20s. That is the amplitude worth
-having — visible if you look, never something that moves while you read a line.
+**The cursor is the lamp.** When the pointer is over the sheet, the light sits
+under it: `lightTarget()` maps the pointer to a point on the sheet (inset 4% from
+the bezel, so the pool stays a pool at the edge), and `advanceLight()` eases toward
+it with a 120ms time constant, so the light *slides* to the cursor instead of
+snapping on every pointer event. When the pointer leaves the window
+(`pointerleave` on the root, a window `blur`, or the document going hidden) the
+cast falls back to the centre, where a 0.015-wide orbit and a breathing radius keep
+it from looking switched off.
+
+Measured with [`tools/light-distribution.py`](../tools/light-distribution.py):
+
+| frame | top-left | top-right | bottom-left | bottom-right |
+| --- | --- | --- | --- | --- |
+| cursor top-left | **177.8** | 168.2 | 168.9 | 161.6 |
+| cursor bottom-right | 168.0 | 171.6 | 164.9 | **172.7** |
+| no cursor (centre) | 172.8 | 172.1 | 168.8 | 165.2 |
+
+The corner nearest the cursor is the brightest corner, and the balance flips with
+it — which is the whole test of "does the light follow".
 
 Two lessons, both paid for:
 
 1. **A light 0.95× the viewport wide is a lift, not a light.** The first pose moved
    a 1500px-radius gradient by 400px and changed local luminance by **0.1 level** —
-   invisible. The source is now 0.55× and stronger; that is what makes the drift
-   read.
-2. **A moving surface cannot be captured without pausing it.** The light tick
-   repaints every 83ms, so three `?t=` screenshots came back *identical* — the
-   capture landed on whatever the tick drew last. The controller now has `pause()`,
-   and the harness uses it before drawing a held frame.
+   invisible. The source is now 0.55× and stronger; that is what makes both the
+   drift and the follow read.
+2. **A moving surface cannot be captured without settling it.** The light tick
+   repaints every 33–83ms, so three `?t=` screenshots came back *identical* — the
+   capture landed on whatever the tick drew last. The controller gained `pause()`,
+   `drawAt()` settles the easing before it draws, and the harness dispatches a
+   synthetic pointer (`?at=x,y`) because a headless capture has no mouse to move.
 
-**The tick, not a loop.** The dataslate redraws on a ~12fps timer, not on
-`requestAnimationFrame`: the light moves a pixel or two per second, so frame-rate
-would be a warm GPU for nothing. [`_tools/field-app.test.js`](../_tools/field-app.test.js)
-asserts the light slot requests **zero** animation frames, that a tick *is*
-scheduled, that the lamp's gradient moves between two moments, and that the recess
-gradient does not.
+**The tick, not a loop.** The dataslate redraws on a timer, not on
+`requestAnimationFrame`: ~30fps while the lamp is travelling to the cursor, ~12fps
+once it has arrived. A frame loop would be a warm GPU for a slow light.
+[`_tools/field-app.test.js`](../_tools/field-app.test.js) asserts the light slot
+requests **zero** animation frames, that a tick *is* scheduled, that the lamp
+follows the pointer and returns to centre when it leaves, that the lamp's gradient
+moves between two moments, and that the recess gradient does not.
 
 **The rail shares the material.** `--dsw-specific-sidebar-fill` is 94% opaque in
 light, so 6% of the grain shows through the sidebar and it reads as part of the

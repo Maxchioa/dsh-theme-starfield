@@ -26,8 +26,9 @@ field behind the app are all part of the theme.
   wanders through it (two incommensurate sines per axis, a few degrees of yaw, a
   nudge from the pointer); depth drives size, brightness and parallax.
 - **The light surface is a display.** It draws no stars: a mid-tone sheet with
-  grain and a recess, lit by a lamp that drifts slowly (with a counter-light and a
-  sliding sheen). The material is fixed; the light moves.
+  grain and a recess, lit by a lamp that **follows the cursor** over the sheet and
+  falls back to a centred cast when the pointer leaves the window. The material is
+  fixed; the light moves.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect
   intersection. Dots behind prose are the point; lines behind prose are a bug.

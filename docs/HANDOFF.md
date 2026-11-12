@@ -149,9 +149,12 @@ Facts established while packaging (all verified in the shipped code):
 11. **The light slot is a drawn display, not a recoloured map.** `drawDataslate()`
     paints a sheet, a *moving* lamp with a counter-light and a sliding sheen, grain
     and a recess; it draws no stars. The light is a pose (`lightPose(t)`), the
-    material is fixed — the sheet, grain and recess never move. The slate redraws
-    on a ~12fps timer, **not** rAF (asserted: zero rAF calls in light, one tick
-    scheduled, lamp gradient moves between moments, recess gradient does not).
+    material is fixed — the sheet, grain and recess never move. **The lamp follows
+    the cursor while the pointer is over the sheet and falls back to the centre
+    when it leaves** (`pointerleave` on the root, window `blur`, document hidden),
+    eased with a 120ms time constant. The slate redraws on a timer, **not** rAF:
+    ~30fps while the lamp travels, ~12fps once settled (asserted: zero rAF calls in
+    light, a tick scheduled, lamp follows then centres, recess gradient never moves).
     Amplitudes are tuned for a 2–4 level drift over minutes; a 0.95×-viewport lamp
     measured 0.1 level and was invisible. The tone was moved toward the in-game
     note's screen (≈ lum 200 → 172 of the reference's 147) across the whole light

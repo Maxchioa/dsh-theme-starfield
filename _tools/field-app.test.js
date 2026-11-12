@@ -168,9 +168,9 @@ function makeWindow() {
       listeners.set(type, fn);
     },
     removeEventListener() {},
-    emit(type) {
+    emit(type, event) {
       const fn = listeners.get(type);
-      if (typeof fn === 'function') fn();
+      if (typeof fn === 'function') fn(event);
     },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
   };
@@ -199,11 +199,22 @@ function run(mode, size) {
   };
   const win = makeWindow();
   global.window = win;
+  // The engine listens for pointerleave/enter on the root element to know when
+  // the cursor has left the window; the stub records them for the light tests.
+  const docListeners = new Map();
   global.document = {
     hidden: false,
     addEventListener() {},
     removeEventListener() {},
     body: { style: {} },
+    // The engine listens for pointerleave/enter on the root element to know when
+    // the cursor has left the window; the stub records them so a test can fire them.
+    documentElement: {
+      addEventListener(type, fn) {
+        docListeners.set(type, fn);
+      },
+      removeEventListener() {},
+    },
     // The dataslate builds its grain on an offscreen canvas.
     createElement() {
       return {
@@ -230,7 +241,7 @@ function run(mode, size) {
   ctxStub._skys.length = 0;
   field.refresh();
 
-  return { field, ctxStub, canvas: canvasSize, win };
+  return { field, ctxStub, canvas: canvasSize, win, docListeners };
 }
 
 
@@ -444,6 +455,52 @@ check('light: animation runs on a timer, not on rAF', light.win.frames === 0,
   light.win.frames + ' rAF calls');
 check('light: a light tick is scheduled', light.win.timers.length > 0,
   JSON.stringify(light.win.timers));
+
+/* ------------------------------------- the lamp follows the cursor, then centres */
+
+// A held frame after settling is the honest way to read the lamp's position: the
+// radial gradient is drawn at `x, y, 0, x, y, r`, so its first two numbers are the
+// light's position in canvas space.
+function lampPosition() {
+  light.ctxStub._radials.length = 0;
+  light.field.drawAt(10);
+  const radial = light.ctxStub._radials[0];
+  return { x: radial[0], y: radial[1] };
+}
+
+const centred = lampPosition();
+check('with no pointer over the sheet, the light is cast at the centre',
+  Math.abs(centred.x - 800) < 20 && Math.abs(centred.y - 460) < 20,
+  JSON.stringify(centred));
+
+// The cursor moves to the upper-left quadrant.
+light.win.emit('pointermove', { clientX: 400, clientY: 250 });
+const followed = lampPosition();
+check('the lamp follows the cursor while it is in bounds',
+  Math.abs(followed.x - 400) < 6 && Math.abs(followed.y - 250) < 6,
+  'expected ~(400, 250), drew ' + JSON.stringify(followed));
+
+// ...and to the lower-right, to prove it is a follow and not a fixed offset.
+light.win.emit('pointermove', { clientX: 1200, clientY: 800 });
+const followedAgain = lampPosition();
+check('the lamp tracks the cursor across the sheet',
+  Math.abs(followedAgain.x - 1200) < 6 && Math.abs(followedAgain.y - 800) < 6,
+  'expected ~(1200, 800), drew ' + JSON.stringify(followedAgain));
+
+// The pointer leaves the window: the cast returns to the centre.
+const leave = light.docListeners.get('pointerleave');
+check('the engine watches the window for the pointer leaving', typeof leave === 'function');
+if (typeof leave === 'function') leave();
+const afterLeave = lampPosition();
+check('when the pointer goes out of bounds the light returns to the centre',
+  Math.abs(afterLeave.x - 800) < 20 && Math.abs(afterLeave.y - 460) < 20,
+  JSON.stringify(afterLeave));
+
+// Coming back in bounds picks the cursor up again.
+const enter = light.docListeners.get('pointerenter');
+if (typeof enter === 'function') enter();
+check('re-entering brings the lamp back to the cursor',
+  Math.abs(lampPosition().x - 1200) < 6, 'did not return to the cursor');
 
 /* --------------------------------------------------------------- setMode */
 
