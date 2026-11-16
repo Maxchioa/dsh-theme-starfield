@@ -52,11 +52,13 @@ the standalone boot page [`preview/boot.html`](preview/boot.html).
 - **The light surface is a display, not a pale chart.** It draws no stars: a
   mid-tone sheet with grain three octaves deep (matched to the in-game note's
   measured 0.7–0.9% of luminance at every scale from 1.5px to 24px), a recess into
-  the bezel, and a **lamp that follows the cursor** — with a cooler counter-source
-  and a sliding sheen — falling back to a centred cast when the pointer leaves the
-  window. The material stays still while the light moves, the rail is 6%
-  translucent so it shares the grain, and the surface redraws on a timer (30fps
-  while the lamp travels, 12fps once settled) rather than a frame loop.
+  the bezel, and a **lamp that follows the cursor** — a broad base plus a bright
+  core, a cooler counter-source and a sliding sheen — falling back to a centred
+  cast when the pointer leaves the window. Tracking survives alt-tab, on both the
+  focus path and the hidden/shown restart. The material stays still while the light
+  moves, the rail is 6% translucent so it shares the grain, and the surface redraws
+  on a timer (30fps while the lamp travels, 12fps once settled) rather than a frame
+  loop.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect intersection —
   tested *after* projection, every frame, so it holds at every camera pose.

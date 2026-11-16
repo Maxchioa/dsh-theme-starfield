@@ -503,6 +503,23 @@ requests **zero** animation frames, that a tick *is* scheduled, that the lamp
 follows the pointer and returns to centre when it leaves, that the lamp's gradient
 moves between two moments, and that the recess gradient does not.
 
+**Alt-tabbing away used to switch the light off for good.** Two separate faults,
+one report ("tracking is lost after I alt-tab"):
+
+1. `ensureLoop()` cleared `paused` on the map path but not on the slate path. The
+   hidden-document handler sets `paused`, the light tick returns early when it sees
+   it *and does not re-arm*, and the restore then scheduled a tick that died
+   immediately. The clear now happens before either branch — anything asking for a
+   loop means "run".
+2. Blur centres the cast, and focus did not restore tracking: with the pointer
+   still over the window, no `pointerenter` fires, so the lamp stayed centred over
+   a sheet the cursor was already pointing at. `focus` now re-enables tracking at
+   the last known pointer position, which the next real move corrects anyway.
+
+Both are covered by tests that fail on the pre-fix code: blur → focus must return
+the lamp to the cursor, and hidden → visible must re-arm a tick that then draws and
+re-arms itself.
+
 **The rail shares the material.** `--dsw-specific-sidebar-fill` is 94% opaque in
 light, so 6% of the grain shows through the sidebar and it reads as part of the
 device instead of a flat CSS slab beside it.

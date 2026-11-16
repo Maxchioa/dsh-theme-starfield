@@ -200,15 +200,16 @@ function run(mode, size) {
   const win = makeWindow();
   global.window = win;
   // The engine listens for pointerleave/enter on the root element to know when
-  // the cursor has left the window; the stub records them for the light tests.
+  // the cursor has left the window, and for visibilitychange on the document; the
+  // stub records both so the light tests can fire them.
   const docListeners = new Map();
   global.document = {
     hidden: false,
-    addEventListener() {},
+    addEventListener(type, fn) {
+      docListeners.set(type, fn);
+    },
     removeEventListener() {},
     body: { style: {} },
-    // The engine listens for pointerleave/enter on the root element to know when
-    // the cursor has left the window; the stub records them so a test can fire them.
     documentElement: {
       addEventListener(type, fn) {
         docListeners.set(type, fn);
@@ -241,7 +242,7 @@ function run(mode, size) {
   ctxStub._skys.length = 0;
   field.refresh();
 
-  return { field, ctxStub, canvas: canvasSize, win, docListeners };
+  return { field, ctxStub, canvas: canvasSize, win, docListeners, doc: global.document };
 }
 
 
@@ -505,6 +506,52 @@ const enter = light.docListeners.get('pointerenter');
 if (typeof enter === 'function') enter();
 check('re-entering brings the lamp back to the cursor',
   Math.abs(lampPosition().x - 1200) < 6, 'did not return to the cursor');
+
+/* --------------------------- alt-tab: the two ways tracking used to die for good */
+
+// 1. Window blur sets the cast to centre; focus must restore tracking even though
+//    no pointerenter fires when the pointer never left the window.
+light.win.emit('blur');
+const blurred = lampPosition();
+check('blurring the window centres the cast',
+  Math.abs(blurred.x - 800) < 20, JSON.stringify(blurred));
+light.win.emit('focus');
+const refocused = lampPosition();
+check('focusing the window restores tracking at the last known cursor position',
+  Math.abs(refocused.x - 1200) < 6, 'expected ~1200, drew ' + JSON.stringify(refocused));
+
+// 2. Hiding the document parks the light tick; coming back has to restart it. The
+//    old code scheduled a tick with `paused` still set, so the tick returned
+//    without rescheduling and the lamp never moved again — the reported bug.
+const visibility = light.docListeners.get('visibilitychange');
+check('the engine watches document visibility', typeof visibility === 'function');
+if (typeof visibility === 'function') {
+  light.doc.hidden = true;
+  visibility();
+
+  // The pending tick fires while hidden: it must die (paused), which is what
+  // leaves nothing armed. This is the state the restore has to recover from.
+  const dyingTick = light.win.timers.pop();
+  check('a tick was armed before hiding', typeof dyingTick === 'function');
+  if (typeof dyingTick === 'function') dyingTick();
+
+  light.doc.hidden = false;
+  const timersBeforeRestore = light.win.timers.length;
+  visibility();
+  check('showing the window re-arms the light tick',
+    light.win.timers.length > timersBeforeRestore,
+    'timers ' + timersBeforeRestore + ' -> ' + light.win.timers.length);
+
+  // ...and the re-armed tick actually draws and re-arms itself.
+  light.ctxStub._radials.length = 0;
+  const resumed = light.win.timers[light.win.timers.length - 1];
+  const timersBeforeTick = light.win.timers.length;
+  if (typeof resumed === 'function') resumed();
+  check('the resumed tick draws a frame', light.ctxStub._radials.length > 0,
+    String(light.ctxStub._radials.length));
+  check('the resumed tick re-arms itself', light.win.timers.length > timersBeforeTick,
+    'timers ' + timersBeforeTick + ' -> ' + light.win.timers.length);
+}
 
 /* --------------------------------------------------------------- setMode */
 

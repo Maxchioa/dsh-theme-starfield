@@ -159,6 +159,11 @@ Facts established while packaging (all verified in the shipped code):
     **not** rAF: ~30fps while the lamp travels, ~12fps once settled (asserted: zero
     rAF calls in light, a tick scheduled, lamp follows then centres, recess
     gradient never moves).
+    **Alt-tab hurts twice, and both were bugs:** `ensureLoop()` must clear `paused`
+    for the slate path too — a tick that sees `paused` returns *without re-arming*,
+    so the light dies for good — and `focus` must restore tracking, because blur
+    centres the cast and no `pointerenter` follows when the pointer never left the
+    window. Both have tests that fail on the pre-fix code.
     Amplitudes are tuned for a 2–4 level drift over minutes; a 0.95×-viewport lamp
     measured 0.1 level and was invisible. The tone was moved toward the in-game
     note's screen (≈ lum 200 → 172 of the reference's 147) across the whole light

@@ -1026,6 +1026,11 @@ function createStarfield(canvas, options) {
       stop();
       return;
     }
+    // Anything that asks for a loop means "run": the hidden-document path sets
+    // `paused` and the light tick returns early without rescheduling, so leaving
+    // it set here left the slate frozen for good after an alt-tab out and back.
+    state.paused = false;
+    state.lastLightTick = 0;
     if (isLight()) {
       // No requestAnimationFrame here: the surface is a slow light on a still
       // sheet, and a 60fps loop for it would be a warm GPU for nothing. Any map
@@ -1041,7 +1046,6 @@ function createStarfield(canvas, options) {
       return;
     }
     stopLightTick();
-    state.paused = false;
     state.lastTime = 0;
     if (!state.raf) state.raf = window.requestAnimationFrame(step);
   }
@@ -1104,6 +1108,15 @@ function createStarfield(canvas, options) {
     state.pointer.in = false;
   }
 
+  /**
+   * The window is back.
+   *
+   * Alt-tabbing away blurs the window, which drops the lamp to the centre; coming
+   * back does not necessarily fire a `pointerenter` (the pointer never moved), so
+   * tracking has to be restored here or the light stays centred over a sheet the
+   * cursor is actually pointing at. The last known pointer position is the best
+   * evidence available, and the next real move corrects it either way.
+   */
   function onPointerEnter() {
     state.pointer.in = true;
   }
@@ -1129,6 +1142,9 @@ function createStarfield(canvas, options) {
   window.addEventListener('resize', onResize);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('blur', onPointerOut);
+  // Focus is the "came back" half of blur: with the pointer still over the window
+  // no pointerenter follows, so without this the lamp would stay centred.
+  window.addEventListener('focus', onPointerEnter);
   document.addEventListener('visibilitychange', onVisibility);
   // `pointerleave` on the root fires when the pointer leaves the window; the
   // mousemove/blur pair covers the cases where that event does not.
@@ -1150,6 +1166,7 @@ function createStarfield(canvas, options) {
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('blur', onPointerOut);
+      window.removeEventListener('focus', onPointerEnter);
       document.removeEventListener('visibilitychange', onVisibility);
       var rootElement = document.documentElement;
       if (rootElement && typeof rootElement.removeEventListener === 'function') {
