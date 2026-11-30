@@ -286,7 +286,7 @@ const PALETTE_CSS = `
 
   /* Plotter paper: the technical grid is navy, the marks on it are ink. */
   --sf-star:     #2F4C79;
-  --sf-grid:     rgba(31, 39, 50, 0.10);
+  --sf-grid:     rgba(31, 39, 50, 0.035);
   --sf-vignette: rgba(60, 52, 36, 0.18);
   --sf-paper-1:  #E8E3D6;
   --sf-paper-2:  #E8E3D6;

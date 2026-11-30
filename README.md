@@ -51,11 +51,12 @@ the standalone boot page [`preview/boot.html`](preview/boot.html).
   parallax, so the field reads as a chart being moved rather than a conveyor belt.
 - **The light surface is a NASA-punk console panel.** Rebuilt against
   [NASA-Punk Observatory](https://github.com/flowersauce/NASA-Punk_Observatory):
-  cream stock (\#E8E3D6\), navy engraving, orange as the working colour, brass as the
-  nominal readout, red for faults and navy plates — its four accents kept exactly,
-  with the ground inverted because the reference has no light slot. One flat fill,
-  an engraved technical grid, reticle corners and a slow rising scan. No stars, no
-  gradient, no lamp; the panel is stateless and redraws on a timer.
+  cream stock, navy engraving, orange as the working colour, brass as the nominal
+  readout, red for faults and navy plates — its four accents kept exactly, with the
+  ground inverted because the reference has no light slot. One flat fill, a
+  whisper-light technical grid, reticle corners, and an **orrery** as the moving
+  part: dashed orbits, a rotating acquisition sweep and a planet on each ring. No
+  stars, no gradient, no lamp; the panel is stateless and redraws on a timer.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect intersection —
   tested *after* projection, every frame, so it holds at every camera pose.

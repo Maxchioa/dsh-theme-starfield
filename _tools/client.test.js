@@ -100,6 +100,7 @@ function make2d() {
     moveTo: noop,
     lineTo: noop,
     arc: noop,
+    closePath: noop,
     fill: noop,
     stroke: noop,
     createLinearGradient: () => ({ addColorStop: noop }),

@@ -76,19 +76,23 @@ function makeContext() {
       cursor = { x, y };
       path.push({ kind: 'move', x, y });
     },
+    closePath() {
+      cursor = null;
+    },
     lineTo(x, y) {
       if (cursor) path.push({ kind: 'line', from: cursor, to: { x, y } });
       cursor = { x, y };
     },
     arc(x, y, r, start, end) {
-      // A closed arc is flattened into chords; rings are 9â€“16px, dots are < 3px.
+      // A closed arc is flattened into chords, and its geometry is kept: the
+      // orrery's sweep wedges and its planets are both arcs, told apart by radius.
       const steps = Math.abs(end - start) > Math.PI * 1.9 ? 16 : 4;
       const points = [];
       for (let i = 0; i <= steps; i += 1) {
         const a = start + ((end - start) * i) / steps;
         points.push({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r });
       }
-      path.push({ kind: 'arc', points });
+      path.push({ kind: 'arc', x, y, r, start, end, points });
       cursor = points[points.length - 1];
     },
     fill() {
@@ -97,7 +101,7 @@ function makeContext() {
     stroke() {
       for (const op of path) {
         if (op.kind === 'line') strokes.push({ kind: 'line', points: [op.from, op.to], style: this.strokeStyle });
-        if (op.kind === 'arc') strokes.push({ kind: 'arc', points: op.points, style: this.strokeStyle });
+        if (op.kind === 'arc') strokes.push({ kind: 'arc', x: op.x, y: op.y, r: op.r, points: op.points, style: this.strokeStyle });
       }
     },
     _strokes: strokes,
@@ -428,10 +432,11 @@ const light = run('light');
 check('light: engine constructed', !!light);
 check('light: the panel is painted', light && light.ctxStub._skys.length >= 1);
 
-// The panel is not a chart: no arcs, no dots.
-check('light: no stars, dots or routes are drawn',
-  light.ctxStub._fills.length === 0 && light.ctxStub._strokes.every((s) => s.kind === 'line'),
-  light.ctxStub._fills.length + ' arcs / ' + light.ctxStub._strokes.length + ' strokes');
+// The panel is not a chart: everything stroked is a straight line (grid, orbit
+// dashes, reticles).
+check('light: nothing is stroked as a curve',
+  light.ctxStub._strokes.every((s) => s.kind === 'line'),
+  light.ctxStub._strokes.filter((s) => s.kind !== 'line').length + ' non-line strokes');
 
 // It is flat: one full-canvas fill in the paper colour, and no radial gradients.
 check('light: the plate is a single flat fill', light.ctxStub._radials.length === 0,
@@ -441,15 +446,16 @@ check('light: the first fill covers the canvas in a colour',
   plate && plate.w === 1600 && plate.h === 1000 && typeof plate.style === 'string',
   JSON.stringify({ w: plate && plate.w, h: plate && plate.h, style: typeof (plate && plate.style) }));
 
-/* ---------------------------------------------------- grid, reticles, scan */
+/* ---------------------------------------------------- grid, reticles, orrery */
 
 function panelFrame(moment) {
   light.ctxStub._strokes.length = 0;
+  light.ctxStub._fills.length = 0;
   light.ctxStub._linears.length = 0;
   light.field.drawAt(moment);
   return {
     strokes: light.ctxStub._strokes.slice(),
-    linears: light.ctxStub._linears.slice(),
+    fills: light.ctxStub._fills.slice(),
   };
 }
 
@@ -460,9 +466,7 @@ check('light: the technical grid is drawn',
   verticals.length >= 20 && horizontals.length >= 12,
   verticals.length + ' vertical, ' + horizontals.length + ' horizontal rules');
 
-// Reticles are the only strokes in the working orange, and there are four Ls.
-const accentStrokes = frame0.strokes.filter((s) => typeof s.style === 'string' && s.style !== '#000' && s.style === light.ctxStub._strokes[0].style);
-void accentStrokes;
+// Reticle corners: short segments in the working orange, at the four corners.
 const corners = frame0.strokes.filter((s) => {
   const xs = [s.points[0].x, s.points[1].x];
   const ys = [s.points[0].y, s.points[1].y];
@@ -473,15 +477,41 @@ const corners = frame0.strokes.filter((s) => {
 check('light: reticle corners are cut into the panel', corners.length >= 8,
   corners.length + ' corner segments');
 
-// The scan is the only thing that moves, and it moves upward.
-const earlier = frame0.linears;
-const later = panelFrame(20).linears;
-check('light: the scan is drawn as a band', earlier.length >= 1, JSON.stringify(earlier));
-check('light: the scan travels', JSON.stringify(earlier) !== JSON.stringify(later),
-  'the scan is at the same place at t=0 and t=20s');
-const scanUp = earlier.every((band, i) => !later[i] || later[i][1] <= band[1]);
-check('light: the scan rises rather than falls', scanUp,
-  JSON.stringify({ earlier, later }));
+// Orbit dashes: short chords that are neither grid lines nor reticles.
+const dashes = frame0.strokes.filter((s) => {
+  const length = Math.hypot(s.points[1].x - s.points[0].x, s.points[1].y - s.points[0].y);
+  return length > 0.5 && length < 40;
+});
+check('light: the orrery draws dashed orbits', dashes.length >= 100, dashes.length + ' short chords');
+
+// The sweep is a fan of large arcs; the planets are small filled dots. Both exist,
+// and the planets are few — this is an instrument, not a star field.
+const wedges = frame0.fills.filter((f) => f.r > 100);
+const planets = frame0.fills.filter((f) => f.r <= 3.5);
+check('light: the acquisition sweep is drawn', wedges.length >= 10, wedges.length + ' wedge slices');
+check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6,
+  planets.length + ' planets');
+
+/* --------------------------------------------------------- the instrument moves */
+
+const later = panelFrame(20);
+check('light: the field is not static',
+  JSON.stringify(frame0.fills.map((f) => f.x)) !== JSON.stringify(later.fills.map((f) => f.x)),
+  'the orrery drew the same geometry at t=0 and t=20s');
+
+// The sweep rotates: its wedge angles change.
+const anglesAt = (fills) => fills.filter((f) => f.r > 100).map((f) => Math.round(f.start * 1000) / 1000);
+check('light: the sweep rotates', JSON.stringify(anglesAt(frame0.fills)) !== JSON.stringify(anglesAt(later.fills)),
+  'the sweep sits at the same angle at both moments');
+
+// The planets travel their rings, and stay on them.
+const planetAt = (fills) => fills.filter((f) => f.r <= 3.5);
+const movedPlanets = planetAt(later.fills).filter((p, i) => {
+  const then = planetAt(frame0.fills)[i];
+  return !then || Math.hypot(p.x - then.x, p.y - then.y) > 1;
+});
+check('light: the planets travel', movedPlanets.length >= 1,
+  movedPlanets.length + ' planets moved over 20s');
 
 // Still a timer, not a frame loop.
 check('light: animation runs on a timer, not on rAF', light.win.frames === 0,
@@ -522,8 +552,8 @@ if (typeof visibility === 'function') {
     String(light.ctxStub._skys.length));
   check('the resumed tick re-arms itself', light.win.timers.length > timersBeforeTick,
     'timers ' + timersBeforeTick + ' -> ' + light.win.timers.length);
-  check('the resumed tick draws the scan', light.ctxStub._linears.length >= 1,
-    'no scan band in the resumed frame');
+  check('the resumed tick draws the instrument', light.ctxStub._fills.length >= 1,
+    'no sweep or planet in the resumed frame');
 }
 
 /* --------------------------------------------------------------- setMode */

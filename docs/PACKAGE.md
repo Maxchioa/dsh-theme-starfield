@@ -27,8 +27,8 @@ field behind the app are all part of the theme.
   nudge from the pointer); depth drives size, brightness and parallax.
 - **The light surface is a NASA-punk console panel.** Cream stock, navy
   engraving, orange working colour and navy plates, after the NASA-Punk Observatory
-  reference: one flat fill, an engraved grid, reticle corners and a slow rising
-  scan. No stars, no gradient, no lamp.
+  reference: one flat fill, a whisper-light grid, reticle corners and an orrery —
+  dashed orbits, a rotating acquisition sweep, a planet per ring.
 - **A CSS-only boot sweep.** The Host half writes the curtain, the whale and one
   sheared band of the five livery colours into the served index, with the strip
   widths, band width and shear angle allocated per page load. No boot script.

@@ -152,8 +152,14 @@ Facts established while packaging (all verified in the shipped code):
     #2f4c79, dim #6d7d8c on a #0e141f ground, with Jura and Roboto Mono. The four
     accents are kept exactly; only the ground (cream #E8E3D6) and the ink (#1F2732)
     are inverted, because the reference has no light slot of its own. The panel is
-    one flat fill + engraved grid (24px minor, 120px major) + orange reticle
-    corners + a 26px/s rising scan; plates are navy and the action block is orange.
+    one flat fill + a whisper-light engraved grid (32px minor, 128px major, 0.035 /
+    0.10 - at 0.10/0.24 it competed with 14px text, which is the one thing a
+    background may never do) + orange reticle corners + an ORRERY: five dashed
+    orbit rings, a 26-slice acquisition sweep with a hairline leading edge rotating
+    once per 14s, and a planet per ring on a 26-96s period. Orbit dashes skip prose,
+    planets are never drawn inside a prose rect, and the sweep dims to 30% under
+    text (dimmer, never absent - a clean gap reads as a dashed line anyway). Plates
+    are navy and the action block is orange.
     The livery flag's fourth bar is the only livery token that changes per slot
     (chalk on navy, navy on the star map light plate). The panel redraws on a 33ms
     timer, never rAF, and is stateless: grid/reticles/scan are functions of the

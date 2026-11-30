@@ -440,11 +440,29 @@ pairing is kept in the stacks too: **Jura** for display, **Roboto Mono** for dat
 Neither is bundled (the package ships no font assets), so both stacks fall back to
 Bahnhof/Bahnschrift and Cascadia Mono — and sharpen the day the fonts are installed.
 
-**The panel.** One flat cream fill, an engraved technical grid (a light rule every
-24px, a heavier one every five cells), reticle corners cut 16px in from the edges
-in the working orange, one slow scan band rising at 26px/s, and a single hairline
-edge. The panel itself never moves: the grid is printed, the reticles are machined,
-and only the scan travels — an instrument being read, not a display being animated.
+**The panel.** One flat cream fill, an engraved technical grid (a very light rule
+every 32px, a slightly heavier one every four cells), reticle corners cut 16px in
+from the edges in the working orange, and one *orrery* low and right of the
+reading column: five dashed orbit rings, an acquisition sweep rotating once every
+14 seconds, and a planet on each ring travelling it in 26–96s. A single hairline
+edge closes it.
+
+**The grid is a whisper, deliberately.** At the first pass it ran at 0.10 / 0.24,
+which read as strongly as the body text and made paragraphs harder to scan — the
+one thing a background may never do. It is now 0.035 minor / 0.10 major with a
+wider cell, and the text is unmistakably the figure while the grid is the ground.
+
+**The instrument yields to the prose.** Orbit dashes are tested individually and
+skipped where they would cross a paragraph; planets are never drawn inside a prose
+rect; the sweep dims to 30% where it passes over text. A background that blanks at
+a paragraph would look broken, so the rule is *dimmer*, never *absent* — except for
+a dash, where a clean gap reads as a dashed line anyway.
+
+**The sweep, not a scanline.** A rising band was the first moving part and it read
+as a loading state. The reference's innovation is the acquisition sweep, and it
+does the same job with intent: a 26-slice wedge fading from a hairline leading edge
+(0.16) through 0.045 to nothing, rotating at ~4.3°/s. The leading edge is what the
+eye follows — it is what turns a fan of translucent slices into a sweep.
 
 **The plate is navy.** `--sf-bar` is `#2F4C79` with cream ink, so the brand plate
 reads as a stencilled mission-console header rather than a strip of grey. The

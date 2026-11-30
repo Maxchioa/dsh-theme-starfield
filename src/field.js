@@ -199,12 +199,16 @@ function createStarfield(canvas, options) {
   }
 
   function readColors() {
-    colors.paper1 = cssVar('--sf-paper-1', isLight() ? '#A6A9B1' : '#0A0E15');
-    colors.paper2 = cssVar('--sf-paper-2', isLight() ? '#A6A9B1' : '#070A10');
-    colors.star = cssVar('--sf-star', isLight() ? '#4A5158' : '#EAEEF4');
+    colors.paper1 = cssVar('--sf-paper-1', isLight() ? '#E8E3D6' : '#0A0E15');
+    colors.paper2 = cssVar('--sf-paper-2', isLight() ? '#E8E3D6' : '#070A10');
+    colors.star = cssVar('--sf-star', isLight() ? '#2F4C79' : '#EAEEF4');
     colors.grid = cssVar('--sf-grid', 'rgba(226,232,240,0.075)');
     colors.route = cssVar('--sf-route', '#3FC9DE');
     colors.accent = cssVar('--sf-accent', '#EE9A2C');
+    // The panel's planets are drawn in the four accents, so all four are read.
+    colors.ok = cssVar('--sf-ok', '#D7AB61');
+    colors.alert = cssVar('--sf-alert', '#C82337');
+    colors.ink = cssVar('--sf-ink', '#1F2732');
     colors.line = cssVar('--sf-line-strong', 'rgba(226,232,240,0.2)');
     colors.vignette = cssVar('--sf-vignette', 'rgba(2,4,7,0.62)');
   }
@@ -530,37 +534,44 @@ function createStarfield(canvas, options) {
   /**
    * The dataslate is a NASA-punk console panel.
    *
-   * Not a photograph of a screen, and not a recoloured star map: a warm paper
-   * panel with an engraved technical grid, machined reticle corners and one slow
-   * scan rising through it. The vocabulary is the NASA-Punk Observatory's — hair
-   * lines, tracked mono labels, orange as the working colour, navy as the cool
-   * structural one — turned onto a light ground.
+   * A warm paper panel with an engraved technical grid and machined reticle
+   * corners, carrying one *orrery*: concentric dashed orbits around a centre, a
+   * rotating acquisition sweep, and a handful of planets travelling the rings.
+   * The vocabulary is the NASA-Punk Observatory's — hair lines, tracked mono
+   * labels, orange as the working colour, navy as the cool structural one —
+   * turned onto a light ground.
    *
-   * The panel itself never moves. The grid is printed, the reticles are cut into
-   * the bezel, and only the scan travels: an instrument being read, not a display
-   * being animated.
+   * Everything is drawn at a whisper: the panel is behind the transcript, and an
+   * instrument that competes with 14px text is a bad instrument. Orbits are
+   * dashed and skip any dash that would cross a paragraph; planets are never drawn
+   * inside one; the sweep dims where it passes over text.
    */
 
   /** Grid spacing in CSS px, and how many minor cells make a major rule. */
-  var GRID_MINOR = 24;
-  var GRID_MAJOR_EVERY = 5;
+  var GRID_MINOR = 32;
+  var GRID_MAJOR_EVERY = 4;
 
-  /** The scan band: height in px, speed in px/s (upward). */
-  var SCAN_HEIGHT = 150;
-  var SCAN_SPEED = 26;
+  /** The orrery: ring count, sweep period and spread, planet periods. */
+  var ORBIT_COUNT = 5;
+  var SWEEP_PERIOD = 14; // seconds per revolution
+  var SWEEP_SPREAD = 0.46; // radians in the wedge
+  var SWEEP_SLICES = 26;
+  var PLANET_PERIODS = [26, 41, 57, 78, 96];
+  var PLANET_PHASES = [0.4, 2.1, 4.0, 1.2, 3.3];
 
   /**
    * The engraved technical grid.
    *
-   * Plotter paper, not decoration: a light rule every 24px, a heavier one every
-   * five cells. It is what gives the panel a scale — every label and plate on it
-   * reads as something printed on a sheet rather than floating on a colour.
+   * Plotter paper, not decoration: a very light rule every 32px, a slightly
+   * heavier one every four cells. Kept at a whisper — at 0.10/0.24 it read as
+   * strongly as the text and made paragraphs harder to scan, which is the one
+   * thing a background may never do.
    */
   function drawGrid() {
     var w = state.width;
     var h = state.height;
     var minor = colors.grid;
-    var major = cssVar('--sf-border-3', 'rgba(31, 39, 50, 0.24)');
+    var major = cssVar('--sf-border-1', 'rgba(31, 39, 50, 0.10)');
     ctx2d.lineWidth = 1;
     var i;
     var cell;
@@ -612,27 +623,115 @@ function createStarfield(canvas, options) {
   }
 
   /**
-   * One slow scan, rising: a wide band of cool navy that travels up the panel and
-   * wraps. It is the only thing on the surface that moves, and at 26px/s it takes
-   * ~40 seconds to cross — an instrument sampling, not an animation demanding
-   * attention.
-   * @param t - seconds since the field started.
+   * The orrery's centre: low and right of the reading column, so the rings open
+   * into the empty half of the panel rather than into the paragraphs.
    */
-  function drawScan(t) {
-    var h = state.height;
-    var span = h + SCAN_HEIGHT;
-    var y = h - ((t * SCAN_SPEED) % span);
-    var band = ctx2d.createLinearGradient(0, y, 0, y + SCAN_HEIGHT);
-    band.addColorStop(0, 'rgba(47, 76, 121, 0)');
-    band.addColorStop(0.55, 'rgba(47, 76, 121, 0.055)');
-    band.addColorStop(1, 'rgba(47, 76, 121, 0)');
-    ctx2d.fillStyle = band;
-    ctx2d.fillRect(0, y, state.width, SCAN_HEIGHT);
+  function orreryCentre() {
+    return { x: state.width * 0.70, y: state.height * 0.68 };
+  }
+
+  /** Radius of the outermost ring for this canvas. */
+  function orreryRadius() {
+    return Math.min(state.width, state.height) * 0.30;
+  }
+
+  /** Ring `i`'s radius, evenly spaced from 0.34 to 1.0 of the orrery radius. */
+  function orbitRadius(index) {
+    return orreryRadius() * (0.34 + (index * 0.66) / (ORBIT_COUNT - 1));
+  }
+
+  /**
+   * The orbits: dashed rings, one dash at a time.
+   *
+   * Drawn dash by dash rather than with `setLineDash` because each dash has to be
+   * tested against the prose rects — a ring crossing a paragraph is exactly the
+   * interference the grid was accused of, and a dashed line is more distracting
+   * than a solid one when it does it.
+   */
+  function drawOrbits(blocked, centre) {
+    var dashOf = 56;
+    for (var ring = 0; ring < ORBIT_COUNT; ring += 1) {
+      var radius = orbitRadius(ring);
+      ctx2d.strokeStyle = ring % 2 === 0 ? cssVar('--sf-border-2', 'rgba(31,39,50,0.16)') : colors.grid;
+      ctx2d.lineWidth = 1;
+      for (var step = 0; step < dashOf; step += 1) {
+        var a0 = (step / dashOf) * TAU;
+        var a1 = a0 + (TAU / dashOf) * 0.58;
+        var x0 = centre.x + Math.cos(a0) * radius;
+        var y0 = centre.y + Math.sin(a0) * radius;
+        var x1 = centre.x + Math.cos(a1) * radius;
+        var y1 = centre.y + Math.sin(a1) * radius;
+        if (strokeBlocked(x0, y0, x1, y1, blocked)) continue;
+        ctx2d.beginPath();
+        ctx2d.moveTo(x0, y0);
+        ctx2d.lineTo(x1, y1);
+        ctx2d.stroke();
+      }
+    }
+  }
+
+  /**
+   * The acquisition sweep: a wedge of cool navy rotating once every 14 seconds,
+   * built from slices so its leading edge is brighter than its tail. Where the
+   * wedge passes over text it dims rather than disappears — a scan that blanks at
+   * a paragraph would look broken.
+   */
+  function drawSweep(t, blocked, centre) {
+    var spin = (t / SWEEP_PERIOD) * TAU;
+    var radius = orreryRadius() * 1.12;
+    for (var slice = 0; slice < SWEEP_SLICES; slice += 1) {
+      var a0 = spin - SWEEP_SPREAD * (slice / SWEEP_SLICES);
+      var a1 = spin - SWEEP_SPREAD * ((slice + 1) / SWEEP_SLICES);
+      var alpha = 0.045 * (1 - slice / SWEEP_SLICES);
+      var mid = (a0 + a1) / 2;
+      var probeX = centre.x + Math.cos(mid) * radius * 0.6;
+      var probeY = centre.y + Math.sin(mid) * radius * 0.6;
+      if (pointBlocked(probeX, probeY, blocked)) alpha *= 0.3;
+      ctx2d.fillStyle = 'rgba(47, 76, 121, ' + alpha.toFixed(3) + ')';
+      ctx2d.beginPath();
+      ctx2d.moveTo(centre.x, centre.y);
+      ctx2d.arc(centre.x, centre.y, radius, a1, a0);
+      ctx2d.closePath();
+      ctx2d.fill();
+    }
+    // The leading edge: a hairline on the acquisition angle. It is what turns a
+    // fan of translucent slices into a *sweep* — the eye follows the line.
+    var edgeX = centre.x + Math.cos(spin) * radius;
+    var edgeY = centre.y + Math.sin(spin) * radius;
+    if (!strokeBlocked(centre.x, centre.y, edgeX, edgeY, blocked)) {
+      ctx2d.strokeStyle = 'rgba(47, 76, 121, 0.16)';
+      ctx2d.lineWidth = 1;
+      ctx2d.beginPath();
+      ctx2d.moveTo(centre.x, centre.y);
+      ctx2d.lineTo(edgeX, edgeY);
+      ctx2d.stroke();
+    }
+  }
+
+  /**
+   * Planets travelling the rings: one per orbit, slow (26–96s per revolution),
+   * each a 2–3px dot in one of the panel's four accents. This is the part that
+   * makes the panel read as *live* rather than as a printed diagram — small
+   * enough that it never competes with a line of prose.
+   */
+  function drawPlanets(t, blocked, centre) {
+    var tones = [colors.accent, colors.route, colors.ok, colors.alert, colors.ink];
+    for (var i = 0; i < ORBIT_COUNT; i += 1) {
+      var angle = (t / PLANET_PERIODS[i]) * TAU + PLANET_PHASES[i];
+      var radius = orbitRadius(i);
+      var x = centre.x + Math.cos(angle) * radius;
+      var y = centre.y + Math.sin(angle) * radius;
+      if (pointBlocked(x, y, blocked)) continue;
+      ctx2d.fillStyle = tones[i % tones.length];
+      ctx2d.beginPath();
+      ctx2d.arc(x, y, i === 0 ? 3 : 2.4, 0, TAU);
+      ctx2d.fill();
+    }
   }
 
   /**
    * Paint the panel.
-   * @param t - seconds since the field started, for the scan's position.
+   * @param t - seconds since the field started, for the sweep and the planets.
    */
   function drawDataslate(t) {
     var w = state.width;
@@ -642,11 +741,15 @@ function createStarfield(canvas, options) {
     ctx2d.fillStyle = colors.paper1;
     ctx2d.fillRect(0, 0, w, h);
 
-    // 2. the engraved grid
+    // 2. the engraved grid, at a whisper
     drawGrid();
 
-    // 3. the scan passing over it
-    drawScan(t);
+    // 3. the instrument
+    var blocked = avoidRects();
+    var centre = orreryCentre();
+    drawSweep(t, blocked, centre);
+    drawOrbits(blocked, centre);
+    drawPlanets(t, blocked, centre);
 
     // 4. the machined corners on top of everything
     drawReticles();
