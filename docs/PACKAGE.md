@@ -25,11 +25,10 @@ field behind the app are all part of the theme.
 - **The dark surface is navigated.** Stars sit in a shallow volume and a camera
   wanders through it (two incommensurate sines per axis, a few degrees of yaw, a
   nudge from the pointer); depth drives size, brightness and parallax.
-- **The light surface is a display.** It draws no stars: a mid-tone sheet with
-  grain and a recess, lit by a lamp that **follows the cursor** over the sheet (a
-  broad base plus a bright core) and falls back to a centred cast when the pointer
-  leaves the window. The material is
-  fixed; the light moves.
+- **The light surface is a flat plate with interference.** One tone from the
+  in-game note's display, and a field of pixels and short bright streaks rising up
+  it, swaying and flickering. No stars, no gradient, no lamp — and a mark that
+  lands on prose is drawn at a third strength so the noise never fights the text.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect
   intersection. Dots behind prose are the point; lines behind prose are a bug.

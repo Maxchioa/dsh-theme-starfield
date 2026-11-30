@@ -418,126 +418,64 @@ Two consequences worth stating plainly:
 Dark card headers now measure `#161C26` on a `#10151E` body, exactly layers 2 and
 1, instead of a stock `#2c2c2e` neutral grey.
 
-### The light slot is a display, not a pale chart
+### The light slot is a flat plate with interference
 
-The first version of the light surface was the star map with its colours flipped:
-a still field of specks on lavender paper. Against the in-game note it was wrong in
-kind, not degree — the note is a **device screen**, and everything that makes it
-one is invisible to a colour palette.
+Three attempts, and the first two failed the same way: they treated the light slot
+as a *material* and made it so subtle that it read as nothing.
 
-Three things are drawn, in [`src/field.js`](../src/field.js) `drawDataslate()`:
+1. **Grain matched to the note's fibre.** Measured, matched at 0.7–0.9% across
+   scales — and invisible in use. The reference is a photograph of a screen; a real
+   screen's texture at 1:1 is not the point.
+2. **A lamp that followed the cursor.** Lovely to describe, faint on screen even
+   after the core was added: a moving gradient on a mid-tone plate is a mood, not
+   an object.
+3. **What ships: a flat plate, and interference moving up it.** One tone, taken
+   from the bright part of the note's display (`#A6A9B1`), and the only motion a
+   field of marks that rises, jitters and flickers — the panel refreshing, with the
+   occasional glitch. It is the first version that says "screen" at a glance
+   instead of "slightly uneven paper".
 
-1. **A sheet with a lamp on it.** Brightest across the top, falling away to the
-   bottom rail, plus one soft radial source above the frame and slightly left —
-   the reference screen's falloff, which is why it reads as lit rather than filled.
-   The lamp is a *moving pose*, with a cooler counter-source and a sliding sheen;
-   see "The light moves; the material does not" below.
-2. **Grain.** Three octaves of tileable value noise (lattice 256 / 64 / 20, weights
-   0.55 / 0.30 / 0.15) on one 256px tile, `overlay`-blended at 12%. White noise was
-   the wrong material: it put 4.4% of luminance at 1px and none at 13px, so it read
-   as television static, while the reference measures **flat across scales**. The
-   shipped profile now measures 0.7 / 0.8 / 0.9 / 0.9 / 0.9% at 1.5 / 3 / 6 / 12 /
-   24px against the reference's 0.8 / 0.8 / 0.8 / 0.8 / 0.9%.
+**The plate is flat by design.** One `fillRect` in `--sf-paper-1`, no gradient, no
+vignette, no lamp. `--sf-paper-2` now equals it in the light slot, so nothing can
+reintroduce a falloff by accident. What makes the surface interesting is the noise
+on top, not the ground.
 
-   Two traps worth remembering: the reference *crops* look far grainier than the
-   reference *screen*, because those crops were magnified and re-encoded — matching
-   the crops produced plaster. And a raw σ over a crop that spans the screen's
-   shading reports the shading, not the texture: the numbers above are high-pass
-   residuals at each scale.
-3. **A recess.** The screen is set into a machined body, so its edges lose light
-   before the bezel starts: a radial darkening to 16% at the corners, then the one
-   hairline the map's frame also uses.
+**Two kinds of mark, because one is not enough.** Uniform speckle reads as a dirty
+lens:
 
-**No field, no routes, no camera.** Recolouring the map produced a pale chart; the
-note is not a chart, so the light slot draws no stars at all.
+| kind | share | width | alpha | speed | life |
+| --- | --- | --- | --- | --- | --- |
+| pixel | 86% | 1–5 px square | 0.12–0.28 | 9–37 px/s | 2.5–11 s |
+| **streak** | 14% | 8–46 × 1–2 px | 0.26–0.52 | 26–60 px/s | 0.7–2.3 s |
 
-**The light moves; the material does not.** The lamp, the counter-light and the
-sheen are a *pose* (`lightPose(t)`), not constants. The sheet, the grain and the
-recess stay fixed — they are the object; the light is the room.
+The streaks are the whole effect: a few pixels wide, brighter, faster, gone in
+under a second. Measured on empty plate, ~0.6% of pixels differ from the plate by
+more than two levels and peaks reach +30–40, which is what reads at a glance.
 
-**The cursor is the lamp.** When the pointer is over the sheet, the light sits
-under it: `lightTarget()` maps the pointer to a point on the sheet (inset 4% from
-the bezel, so the pool stays a pool at the edge), and `advanceLight()` eases toward
-it with a 120ms time constant, so the light *slides* to the cursor instead of
-snapping on every pointer event. When the pointer leaves the window
-(`pointerleave` on the root, a window `blur`, or the document going hidden) the
-cast falls back to the centre, where a 0.015-wide orbit and a breathing radius keep
-it from looking switched off.
+**Everything rises.** Each mark moves up at its own speed, sways a pixel or two on
+its own sine, and flickers on another; when it leaves the top (or its life runs
+out) it respawns *below* the frame in the same column, so the field reads as
+scrolling up rather than as popping in.
 
-**The lamp has a core.** One broad gradient is a *lift*: even at 28% it reads as an
-uneven sheet rather than a source. The lamp is therefore two radials at the same
-point — a base (radius 0.40 of the frame, 22%) and a core (0.15, 20% falling
-through a mid stop). The core is what makes it read as a pool: measured 380px out
-from the cursor, luminance falls **31.8 levels**, against a corner-to-corner spread
-of 21–29. Body text stays at 4.1:1 or better everywhere it actually occurs, and
-text *under* the cursor gets better contrast, not worse.
+**Interference may cross the reading column, but may not fight the prose.** A mark
+that lands inside a prose rect is drawn at a third of its strength. The plate is
+behind the transcript everywhere, so "avoid the text" cannot mean "skip the
+column" — that would leave a clean hole in the noise exactly where the eye is.
 
-Measured with [`tools/light-distribution.py`](../tools/light-distribution.py):
+**The tick, not a loop.** The plate redraws on a 33 ms timer — ~30fps, cheap for a
+few hundred `fillRect`s — and never on `requestAnimationFrame`, which the map owns.
+`_tools/field-app.test.js` asserts the light slot requests **zero** animation
+frames, that the plate is a single flat fill with no radial gradients, that marks
+are pixels and streaks rather than sheets, that every mark rises or respawns below
+the frame, and that a hidden-then-shown window re-arms the tick (a tick that sees
+`paused` returns *without* re-arming, which is how the surface used to freeze for
+good after an alt-tab).
 
-| frame | top-left | top-right | bottom-left | bottom-right |
-| --- | --- | --- | --- | --- |
-| cursor top-left | **188.8** | 166.7 | 166.3 | 160.2 |
-| cursor bottom-right | 167.1 | 167.5 | 163.3 | **184.5** |
-| no cursor (centre) | 170.9 | 168.3 | 166.2 | 161.2 |
-
-The corner nearest the cursor is the brightest, and the balance flips with it —
-which is the whole test of "does the light follow".
-
-Two lessons, both paid for:
-
-1. **A light 0.95× the viewport wide is a lift, not a light.** The first pose moved
-   a 1500px-radius gradient by 400px and changed local luminance by **0.1 level** —
-   invisible. The source is now 0.55× and stronger; that is what makes both the
-   drift and the follow read.
-2. **A moving surface cannot be captured without settling it.** The light tick
-   repaints every 33–83ms, so three `?t=` screenshots came back *identical* — the
-   capture landed on whatever the tick drew last. The controller gained `pause()`,
-   `drawAt()` settles the easing before it draws, and the harness dispatches a
-   synthetic pointer (`?at=x,y`) because a headless capture has no mouse to move.
-
-**The tick, not a loop.** The dataslate redraws on a timer, not on
-`requestAnimationFrame`: ~30fps while the lamp is travelling to the cursor, ~12fps
-once it has arrived. A frame loop would be a warm GPU for a slow light.
-[`_tools/field-app.test.js`](../_tools/field-app.test.js) asserts the light slot
-requests **zero** animation frames, that a tick *is* scheduled, that the lamp
-follows the pointer and returns to centre when it leaves, that the lamp's gradient
-moves between two moments, and that the recess gradient does not.
-
-**Alt-tabbing away used to switch the light off for good.** Two separate faults,
-one report ("tracking is lost after I alt-tab"):
-
-1. `ensureLoop()` cleared `paused` on the map path but not on the slate path. The
-   hidden-document handler sets `paused`, the light tick returns early when it sees
-   it *and does not re-arm*, and the restore then scheduled a tick that died
-   immediately. The clear now happens before either branch — anything asking for a
-   loop means "run".
-2. Blur centres the cast, and focus did not restore tracking: with the pointer
-   still over the window, no `pointerenter` fires, so the lamp stayed centred over
-   a sheet the cursor was already pointing at. `focus` now re-enables tracking at
-   the last known pointer position, which the next real move corrects anyway.
-
-Both are covered by tests that fail on the pre-fix code: blur → focus must return
-the lamp to the cursor, and hidden → visible must re-arm a tick that then draws and
-re-arms itself.
-
-**The rail shares the material.** `--dsw-specific-sidebar-fill` is 94% opaque in
-light, so 6% of the grain shows through the sidebar and it reads as part of the
-device instead of a flat CSS slab beside it.
-
-**The tone moved with it.** The note's screen measures ≈ lum 147; the old paper
-was ≈ 200, which is what made a "screen" read as a pastel postcard. The light ramp
-now sits at ≈ 172 — a clear step toward the reference while keeping body text at
-≈ 5.3:1 against the slate ink. The palette moved as a whole (paper, rail, hulls,
-and the static ladder's light anchors), because a tone change in one surface token
-only makes the others look wrong.
-
-Measured with [`tools/compare-note.py`](../tools/compare-note.py):
-
-| | ours | note |
-| --- | --- | --- |
-| screen tone | `#A6A9B6`, lum 172 | `#8D919A`, lum 147 |
-| grain (1.5 / 6 / 24px) | 0.7 / 0.9 / 0.9% | 0.8 / 0.8 / 0.9% |
-| rail | `#9CA0AD`, lum 163 | bezel `#6A6C6B` |
+**What the reference gave us, after all that.** Its bright tone (`#A6A9B1`), its
+"the display is the surface" grammar — and the conviction that a screen is defined
+by what moves on it, not by its texture. The tone is the only thing left; the grain
+and the lamp were attempts to make a static plate interesting, and the moving
+interference does that job better, in less code.
 
 ## Two rendering bugs the stills caught
 

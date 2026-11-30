@@ -172,12 +172,12 @@ function createStarfield(canvas, options) {
     edges: [],
     crosshairs: [],
     rings: [],
-    pointer: { x: 0, y: 0, tx: 0, ty: 0, in: false },
-    // Where the dataslate's lamp currently is, eased towards lightTarget(). Starts
-    // centred: with no pointer over the sheet, the light is cast at the centre.
-    light: { x: 0.5, y: 0.46 },
-    // Timestamp of the previous light tick, for frame-rate independent easing.
-    lastLightTick: 0,
+    pointer: { x: 0, y: 0, tx: 0, ty: 0 },
+    // The dataslate's interference: blocks rising up the plate, plus the
+    // generator they were dealt from and the time they were last advanced to.
+    blocks: [],
+    blockRng: null,
+    blockTime: 0,
     raf: 0,
     // Timer id for the dataslate's slow light tick (it deliberately does not use
     // requestAnimationFrame — see ensureLoop).
@@ -202,8 +202,8 @@ function createStarfield(canvas, options) {
   }
 
   function readColors() {
-    colors.paper1 = cssVar('--sf-paper-1', isLight() ? '#C7C8D3' : '#0A0E15');
-    colors.paper2 = cssVar('--sf-paper-2', isLight() ? '#C0C1CE' : '#070A10');
+    colors.paper1 = cssVar('--sf-paper-1', isLight() ? '#A6A9B1' : '#0A0E15');
+    colors.paper2 = cssVar('--sf-paper-2', isLight() ? '#A6A9B1' : '#070A10');
     colors.star = cssVar('--sf-star', isLight() ? '#4A5158' : '#EAEEF4');
     colors.grid = cssVar('--sf-grid', 'rgba(226,232,240,0.075)');
     colors.route = cssVar('--sf-route', '#3FC9DE');
@@ -511,11 +511,18 @@ function createStarfield(canvas, options) {
     canvas.height = Math.round(height * dpr);
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     readColors();
-    // Directions are normalised, so a resize only changes the projection and the
-    // population — the stars stay exactly where they are in the volume.
-    if (!state.stars.length) buildStars();
-    else if (starTarget() !== state.stars.length) buildStars();
-    else buildCrosshairs();
+    if (isLight()) {
+      // The interference is dealt per canvas size; blocks carry no history worth
+      // keeping across a resize.
+      buildBlocks();
+      state.blockTime = 0;
+    } else {
+      // Directions are normalised, so a resize only changes the projection and the
+      // population — the stars stay exactly where they are in the volume.
+      if (!state.stars.length) buildStars();
+      else if (starTarget() !== state.stars.length) buildStars();
+      else buildCrosshairs();
+    }
     if (prefersReduced()) draw(0, true);
     return true;
   }
@@ -524,299 +531,131 @@ function createStarfield(canvas, options) {
 
   /* ------------------------------------------------------------- the screen */
 
-  /** Lazily built noise tile. `null` once we know the platform will not give one. */
-  var grain = null;
-  var grainReady = false;
-
-  /** How strong the grain blend is. Tuned against the in-game note. */
-  var GRAIN_ALPHA = 0.12;
+  /**
+   * The dataslate is a flat plate with interference on it.
+   *
+   * Two earlier versions dressed this slot as a *material*: grain matched to the
+   * in-game note's fibre, then a lamp that followed the cursor. Both were subtle
+   * past the point of reading, and neither said "screen". This one says it:
+   * **one flat tone** — the bright tone of the note's display — with the only
+   * motion a field of pixel blocks that rises, jitters and flickers as the panel
+   * refreshes, the occasional dark dropout standing in for interference.
+   *
+   * No stars, no lamp, no gradient: the plate is flat by design, which is what
+   * makes the moving pixels the only thing on it to look at.
+   */
 
   /**
-   * Tileable value noise on a `grid × grid` lattice, sampled in [0, 1).
+   * One interference mark.
    *
-   * White noise was the wrong material: measured against the in-game note, the
-   * note's fibre is *broad* (0.8% of luminance at 48px) and almost absent at 1px
-   * (0.1%), while a per-pixel tile gave 4.4% at 1px — five times too much, and at
-   * the wrong scale. It read as television static rather than as a material.
+   * Two kinds, because a screen's noise is not uniform: most marks are single
+   * pixels, but what actually reads as "interference" is the occasional *streak* —
+   * a few pixels wide, one tall, brighter, faster, gone in under a second. Without
+   * them the field is a faint snow that nobody notices.
    * @param rng - seeded generator.
-   * @param grid - lattice size; integer, so the sampler wraps and the tile tiles.
-   * @returns `(u, v) => value in [0, 1)`.
+   * @param atBottom - respawn below the frame instead of somewhere inside it.
    */
-  function valueNoise(rng, grid) {
-    var lattice = [];
-    for (var i = 0; i < grid * grid; i += 1) lattice.push(rng());
-    var wrap = function (n) {
-      return ((n % grid) + grid) % grid;
-    };
-    var at = function (ix, iy) {
-      return lattice[wrap(iy) * grid + wrap(ix)];
-    };
-    return function (u, v) {
-      var x = u * grid;
-      var y = v * grid;
-      var x0 = Math.floor(x);
-      var y0 = Math.floor(y);
-      // Smoothstep between lattice points: bilinear alone leaves visible creases.
-      var fx = x - x0;
-      var fy = y - y0;
-      fx = fx * fx * (3 - 2 * fx);
-      fy = fy * fy * (3 - 2 * fy);
-      var a = at(x0, y0);
-      var b = at(x0 + 1, y0);
-      var c = at(x0, y0 + 1);
-      var d = at(x0 + 1, y0 + 1);
-      return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) + c * (1 - fx) * fy + d * fx * fy;
+  function makeBlock(rng, atBottom) {
+    var streak = rng() < 0.14;
+    var size = streak ? 1 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 5);
+    return {
+      x: rng() * state.width,
+      y: atBottom ? state.height + rng() * 60 : rng() * state.height,
+      w: streak ? 8 + Math.floor(rng() * 34) : size,
+      h: size,
+      streak: streak,
+      speed: streak ? 26 + rng() * 34 : 9 + rng() * 28, // px/s, upward
+      sway: streak ? 0 : 0.4 + rng() * 1.6, // sideways jitter, px
+      swayRate: 0.7 + rng() * 1.9,
+      swayPhase: rng() * TAU,
+      alpha: streak ? 0.26 + rng() * 0.26 : 0.12 + rng() * 0.16,
+      flickerRate: streak ? 5 + rng() * 9 : 2 + rng() * 11,
+      flickerPhase: rng() * TAU,
+      // Most interference is a lit mark; a fifth is a dark dropout.
+      tone: rng() < 0.78 ? 'light' : 'dark',
+      life: 0,
+      maxLife: streak ? 0.7 + rng() * 1.6 : 2.5 + rng() * 9,
     };
   }
 
+  /** How many marks the canvas calls for. */
+  function blockTarget() {
+    return clamp(Math.round((state.width * state.height) / 2500), 120, 900);
+  }
+
   /**
-   * The dataslate's grain: three octaves of value noise on one tile, blended in
-   * so it reads as stock.
-   *
-   * Octaves are weighted towards the broad end because that is what the reference
-   * has: fine fibre on a display is a *hint* (0.1% at 1px), and the visible
-   * material is the 4–20px mottling. One tile, one pattern, built once — the
-   * sheet does not move, so the grain must not either.
-   * @returns a CanvasPattern, or null when this environment cannot make one.
+   * Deal the field for the current size. Blocks carry no history worth keeping
+   * across a resize, so this reseeds — it only runs when the canvas changes.
    */
-  function grainPattern() {
-    if (grainReady) return grain;
-    grainReady = true;
-    try {
-      var size = 256;
-      var tile = document.createElement('canvas');
-      tile.width = size;
-      tile.height = size;
-      var tileCtx = tile.getContext('2d');
-      if (!tileCtx || typeof ctx2d.createPattern !== 'function') return null;
+  function buildBlocks() {
+    var count = blockTarget();
+    var rng = createRng(opts.seed + 313);
+    state.blocks = [];
+    for (var i = 0; i < count; i += 1) state.blocks.push(makeBlock(rng, false));
+    state.blockRng = rng;
+  }
 
-      var seedRng = createRng(opts.seed + 991);
-      // Lattice sizes are integer divisors of the tile, so every octave wraps.
-      var fine = valueNoise(seedRng, size); // 1px fibre
-      var mid = valueNoise(seedRng, 64); // ~4px mottle
-      var broad = valueNoise(seedRng, 20); // ~13px cloud
-
-      var image = tileCtx.createImageData(size, size);
-      for (var y = 0; y < size; y += 1) {
-        for (var x = 0; x < size; x += 1) {
-          var u = x / size;
-          var v = y / size;
-          // Weights sum to 1; the fine octave is deliberately the smallest share.
-          var n = 0.55 * fine(u, v) + 0.30 * mid(u, v) + 0.15 * broad(u, v);
-          var level = 128 + (n - 0.5) * 255;
-          var at = (y * size + x) * 4;
-          image.data[at] = level;
-          image.data[at + 1] = level;
-          image.data[at + 2] = level;
-          image.data[at + 3] = 255;
-        }
+  /**
+   * Move the field up by `dt` seconds.
+   *
+   * Everything rises: that is the "scroll" half of the effect. Sway and flicker are
+   * evaluated at draw time from each block's phase, so the motion is smooth without
+   * being stored.
+   */
+  function advanceBlocks(dt) {
+    if (!state.blocks.length) buildBlocks();
+    var rng = state.blockRng;
+    var blocks = state.blocks;
+    for (var i = 0; i < blocks.length; i += 1) {
+      var block = blocks[i];
+      block.y -= block.speed * dt;
+      block.life += dt;
+      if (block.y + block.h < -6 || block.life > block.maxLife) {
+        // Respawn below the frame, keeping the column, so the field always reads
+        // as moving up rather than as popping in at random heights.
+        var fresh = makeBlock(rng, true);
+        fresh.x = block.x;
+        blocks[i] = fresh;
       }
-      tileCtx.putImageData(image, 0, 0);
-      grain = ctx2d.createPattern(tile, 'repeat');
-      return grain;
-    } catch (error) {
-      grain = null;
-      return null;
     }
   }
 
   /**
-   * The dataslate surface, taken from the in-game note rather than from the map.
-   *
-   * The note is a display, not paper: light falls on it from above, it has grain,
-   * and it sits recessed inside a machined bezel so its edges lose the light. That
-   * is the whole difference between "a light theme" and "a slate you are holding",
-   * and none of it is expressible as a palette token — which is why it is drawn.
-   *
-   * There is deliberately no star field here. Recolouring the map for the light
-   * slot would have produced a pale chart; the note is not a chart.
-   */
-  /**
-   * Where the light is, at a moment in time.
-   *
-   * The first version baked the lamp into a single frame, which is why the slate
-   * read as a photograph of a screen rather than a screen. A lamp is a *position*:
-   * it drifts on two slow incommensurate sines, it brightens and dims a little as
-   * it moves, and the pointer pulls it a couple of percent — the same "someone is
-   * holding this" cue the map's camera gives. The periods are long (30–150s) on
-   * purpose: a reading surface may be alive, it may not be busy.
-   *
-   * In direction units of the viewport, with the light allowed to sit outside the
-   * frame: a source *above* the screen lights it more plausibly than one on it.
-   * @param t - seconds since the field started.
-   * @returns the lamp, the counter-light and the sheen for this moment.
-   */
-  /**
-   * Where the lamp *wants* to be, right now.
-   *
-   * The cursor is the lamp when it is over the sheet: the light is held, not
-   * merely nudged. With the pointer out of bounds (left the window, or the window
-   * lost focus) the cast falls back to the centre of the sheet, and a very slow
-   * orbit plus a breathing radius keep the idle surface from looking frozen.
-   *
-   * In fractions of the viewport, so the same pose survives a resize.
-   * @param t - seconds since the field started.
-   * @returns `{ x, y }` in 0..1 of the viewport.
-   */
-  function lightTarget(t) {
-    if (!state.pointer.in || prefersReduced()) {
-      return {
-        x: 0.5 + 0.015 * Math.sin(0.05 * t),
-        y: 0.46 + 0.01 * Math.sin(0.037 * t + 1.3),
-      };
-    }
-    // A little inset from the edges, so the pool of light is still a pool when the
-    // cursor is against the bezel.
-    return {
-      x: clamp(0.5 + state.pointer.x * 0.5, 0.04, 0.96),
-      y: clamp(0.5 + state.pointer.y * 0.5, 0.04, 0.96),
-    };
-  }
-
-  /** Exponential approach that does not depend on the frame rate. */
-  function approach(current, target, dt, tau) {
-    var k = 1 - Math.exp(-dt / tau);
-    return current + (target - current) * k;
-  }
-
-  /**
-   * Advance the light by `dt` seconds, eased. Called from the light tick, so the
-   * pole follows the cursor smoothly instead of snapping on every pointer event.
-   */
-  function advanceLight(t, dt) {
-    var target = lightTarget(t);
-    var tau = 0.12;
-    state.light.x = approach(state.light.x, target.x, dt, tau);
-    state.light.y = approach(state.light.y, target.y, dt, tau);
-  }
-
-  /**
-   * The dataslate's light, for this moment.
-   *
-   * `state.light` is where the lamp currently *is* (eased); the rest is ambience
-   * that never stops: a breathing radius and intensity, a counter-light in the
-   * opposite corner, and a sheen sliding across the sheet.
-   * @param t - seconds since the field started.
-   * @returns the lamp, the counter-light and the sheen for this moment.
-   */
-  function lightPose(t) {
-    return {
-      x: state.light.x,
-      y: state.light.y,
-      // Two-part lamp. A single broad gradient is a *lift*: even at 28% it reads as
-      // an uneven sheet rather than a source. The core is what makes it a pool —
-      // bright where the cursor is, falling away quickly, while the base keeps the
-      // rest of the sheet from looking unlit.
-      radius: 0.40 + 0.035 * Math.sin(0.033 * t),
-      alpha: 0.22 + 0.03 * Math.sin(0.027 * t + 2.2),
-      coreRadius: 0.15 + 0.02 * Math.sin(0.041 * t + 0.7),
-      coreAlpha: 0.2 + 0.035 * Math.sin(0.037 * t + 1.1),
-      // The counter-light comes from the opposite corner, out of phase, so the
-      // sheen reads as one source moving over a surface rather than a pulse.
-      counterX: 0.88 + 0.09 * Math.sin(0.037 * t + 3.1),
-      counterY: 1.12 + 0.06 * Math.sin(0.029 * t + 1.4),
-      counterAlpha: 0.07 + 0.02 * Math.sin(0.031 * t + 0.4),
-      // A broad diagonal band that slides across the sheet very slowly.
-      sheenX: 0.5 + 0.5 * Math.sin(0.017 * t),
-      sheenAlpha: 0.05 + 0.015 * Math.sin(0.023 * t + 1.9),
-    };
-  }
-
-  /**
-   * The dataslate surface, taken from the in-game note rather than from the map.
-   *
-   * The note is a display, not paper: light falls on it from above, it has grain,
-   * and it sits recessed inside a machined bezel so its edges lose the light. That
-   * is the whole difference between "a light theme" and "a slate you are holding",
-   * and none of it is expressible as a palette token — which is why it is drawn.
-   *
-   * The sheet, the grain and the recess are fixed: the material does not move. Only
-   * the light does, which is what makes the grain read as *under* something.
-   *
-   * There is deliberately no star field here. Recolouring the map for the light
-   * slot would have produced a pale chart; the note is not a chart.
-   * @param t - seconds since the field started.
+   * Paint the plate and its interference.
+   * @param t - seconds since the field started, for the flicker phase.
    */
   function drawDataslate(t) {
     var w = state.width;
     var h = state.height;
-    var pose = lightPose(t);
 
-    // 1. the sheet: brightest across the top, falling away toward the bottom rail
-    var sheet = ctx2d.createLinearGradient(0, 0, 0, h);
-    sheet.addColorStop(0, colors.paper1);
-    sheet.addColorStop(0.58, colors.paper1);
-    sheet.addColorStop(1, colors.paper2);
-    ctx2d.fillStyle = sheet;
+    ctx2d.fillStyle = colors.paper1;
     ctx2d.fillRect(0, 0, w, h);
 
-    // 2. the lamp's base: the sheet is lit, broadly
-    var lamp = ctx2d.createRadialGradient(
-      w * pose.x, h * pose.y, 0,
-      w * pose.x, h * pose.y, Math.max(w, h) * pose.radius
-    );
-    lamp.addColorStop(0, 'rgba(255, 255, 255, ' + pose.alpha.toFixed(3) + ')');
-    lamp.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx2d.fillStyle = lamp;
-    ctx2d.fillRect(0, 0, w, h);
-
-    // 2b. the lamp's core: bright where the source is, so the pool has a centre
-    var coreRadius = Math.max(w, h) * pose.coreRadius;
-    var core = ctx2d.createRadialGradient(
-      w * pose.x, h * pose.y, 0,
-      w * pose.x, h * pose.y, coreRadius
-    );
-    core.addColorStop(0, 'rgba(255, 255, 255, ' + pose.coreAlpha.toFixed(3) + ')');
-    core.addColorStop(0.55, 'rgba(255, 255, 255, ' + (pose.coreAlpha * 0.42).toFixed(3) + ')');
-    core.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx2d.fillStyle = core;
-    ctx2d.fillRect(0, 0, w, h);
-
-    // 3. the counter-light: a cool reflection from the lower right, so the sheet
-    //    has two sources and the movement between them is legible
-    var counter = ctx2d.createRadialGradient(
-      w * pose.counterX, h * pose.counterY, 0,
-      w * pose.counterX, h * pose.counterY, Math.max(w, h) * 0.46
-    );
-    counter.addColorStop(0, 'rgba(214, 226, 255, ' + pose.counterAlpha.toFixed(3) + ')');
-    counter.addColorStop(1, 'rgba(214, 226, 255, 0)');
-    ctx2d.fillStyle = counter;
-    ctx2d.fillRect(0, 0, w, h);
-
-    // 4. the sheen: a diagonal band sliding slowly across the sheet
-    var sheen = ctx2d.createLinearGradient(
-      w * (pose.sheenX - 0.34), 0,
-      w * (pose.sheenX + 0.34), h
-    );
-    sheen.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    sheen.addColorStop(0.5, 'rgba(255, 255, 255, ' + pose.sheenAlpha.toFixed(3) + ')');
-    sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx2d.fillStyle = sheen;
-    ctx2d.fillRect(0, 0, w, h);
-
-    // 5. the grain: fixed in the material, so the light moves *over* it
-    var pattern = grainPattern();
-    if (pattern && typeof ctx2d.save === 'function') {
-      ctx2d.save();
-      ctx2d.globalCompositeOperation = 'overlay';
-      ctx2d.globalAlpha = GRAIN_ALPHA;
-      ctx2d.fillStyle = pattern;
-      ctx2d.fillRect(0, 0, w, h);
-      ctx2d.restore();
+    // Interference may cross the reading column, but it may not fight the prose:
+    // a mark that lands on text is drawn at a third of its strength. The plate is
+    // behind the transcript everywhere, so "avoid the prose" cannot mean "skip the
+    // column" — that would leave a hole in the noise exactly where the eye is.
+    var blocked = avoidRects();
+    var blocks = state.blocks;
+    for (var i = 0; i < blocks.length; i += 1) {
+      var block = blocks[i];
+      // Two independent oscillations: a positional jitter and a brightness flicker.
+      // Streaks blink harder than pixels, which is what makes them read as a glitch
+      // rather than as a moving dot.
+      var flicker = 0.5 + 0.5 * Math.sin(t * block.flickerRate + block.flickerPhase);
+      var floor = block.streak ? 0.05 : 0.25;
+      var alpha = block.alpha * (floor + (1 - floor) * flicker);
+      if (alpha < 0.004) continue;
+      var x = block.x + Math.sin(t * block.swayRate + block.swayPhase) * block.sway;
+      if (pointBlocked(x, block.y, blocked)) alpha *= 0.35;
+      ctx2d.fillStyle =
+        block.tone === 'light'
+          ? 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')'
+          : 'rgba(18, 22, 30, ' + (alpha * 0.8).toFixed(3) + ')';
+      ctx2d.fillRect(x, block.y, block.w, block.h);
     }
 
-    // 6. the recess: the screen is set into the body, so its edges lose light
-    //    before the bezel starts. Fixed, like the grain — this is geometry.
-    var recess = ctx2d.createRadialGradient(
-      w * 0.5, h * 0.46, Math.min(w, h) * 0.30,
-      w * 0.5, h * 0.46, Math.max(w, h) * 0.74
-    );
-    recess.addColorStop(0, 'rgba(38, 42, 52, 0)');
-    recess.addColorStop(1, 'rgba(38, 42, 52, 0.20)');
-    ctx2d.fillStyle = recess;
-    ctx2d.fillRect(0, 0, w, h);
-
-    // 7. the screen edge: one hairline, the same one the map's frame has
+    // The screen's edge: one hairline, the same one the map's frame has.
     ctx2d.strokeStyle = 'rgba(52, 56, 66, 0.34)';
     ctx2d.lineWidth = 2;
     ctx2d.strokeRect(1, 1, w - 2, h - 2);
@@ -986,7 +825,14 @@ function createStarfield(canvas, options) {
    * and leaves the main thread alone for the transcript. Reduced motion parks
    * everything, as before.
    */
-  var LIGHT_TICK_MS = 83;
+  /**
+   * The interference field ticks at ~30fps.
+   *
+   * The blocks are small and their flicker is fast enough that a 12fps slate
+   * stepped visibly; 30fps is cheap for a few dozen `fillRect`s and does not need
+   * `requestAnimationFrame`, which the map owns.
+   */
+  var LIGHT_TICK_MS = 33;
 
   function nowSeconds() {
     if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
@@ -998,27 +844,18 @@ function createStarfield(canvas, options) {
   function lightTick() {
     state.lightTimer = 0;
     if (state.paused || !isLight() || prefersReduced()) return;
-    var now = nowSeconds();
-    var dt = state.lastLightTick ? clamp(now - state.lastLightTick, 0.001, 0.25) : 0.08;
-    state.lastLightTick = now;
-    state.pointer.x = approach(state.pointer.x, state.pointer.tx, dt, 0.07);
-    state.pointer.y = approach(state.pointer.y, state.pointer.ty, dt, 0.07);
-    advanceLight(now, dt);
-    draw(now, false);
+    // The field advances by real time, so a slow tab does not slow the scroll —
+    // it jumps instead, which is what a struggling panel does anyway.
+    var dt = clamp(state.blockTime ? nowSeconds() - state.blockTime : 0.033, 0.001, 0.12);
+    state.blockTime = nowSeconds();
+    advanceBlocks(dt);
+    draw(state.blockTime, false);
     scheduleLight();
   }
 
-  /**
-   * The slate does not need 12fps while the light is settled, and it does need
-   * more while the cursor is dragging it: the tick is fast while the lamp is
-   * still travelling to the pointer and slow once it has arrived.
-   */
   function scheduleLight() {
     if (state.lightTimer) return;
-    var target = lightTarget(nowSeconds());
-    var travel = Math.abs(target.x - state.light.x) + Math.abs(target.y - state.light.y);
-    var delay = travel > 0.004 ? 33 : LIGHT_TICK_MS;
-    state.lightTimer = window.setTimeout(lightTick, delay);
+    state.lightTimer = window.setTimeout(lightTick, LIGHT_TICK_MS);
   }
 
   function ensureLoop() {
@@ -1030,10 +867,10 @@ function createStarfield(canvas, options) {
     // `paused` and the light tick returns early without rescheduling, so leaving
     // it set here left the slate frozen for good after an alt-tab out and back.
     state.paused = false;
-    state.lastLightTick = 0;
+    state.blockTime = 0;
     if (isLight()) {
-      // No requestAnimationFrame here: the surface is a slow light on a still
-      // sheet, and a 60fps loop for it would be a warm GPU for nothing. Any map
+      // No requestAnimationFrame here: the surface is a slow field on a flat
+      // plate, and a 60fps loop for it would be a warm GPU for nothing. Any map
       // loop still running is retired first.
       if (state.raf) {
         window.cancelAnimationFrame(state.raf);
@@ -1098,27 +935,6 @@ function createStarfield(canvas, options) {
   function onPointerMove(event) {
     state.pointer.tx = clamp((event.clientX / Math.max(1, state.width) - 0.5) * 2, -1, 1);
     state.pointer.ty = clamp((event.clientY / Math.max(1, state.height) - 0.5) * 2, -1, 1);
-    // Any move means the pointer is over the sheet, which is what puts the lamp
-    // under it: the light follows the cursor while it is in bounds.
-    state.pointer.in = true;
-  }
-
-  /** The pointer left the window (or the window lost focus): cast at the centre. */
-  function onPointerOut() {
-    state.pointer.in = false;
-  }
-
-  /**
-   * The window is back.
-   *
-   * Alt-tabbing away blurs the window, which drops the lamp to the centre; coming
-   * back does not necessarily fire a `pointerenter` (the pointer never moved), so
-   * tracking has to be restored here or the light stays centred over a sheet the
-   * cursor is actually pointing at. The last known pointer position is the best
-   * evidence available, and the next real move corrects it either way.
-   */
-  function onPointerEnter() {
-    state.pointer.in = true;
   }
 
   function onVisibility() {
@@ -1126,8 +942,6 @@ function createStarfield(canvas, options) {
       state.paused = true;
       if (state.raf) window.cancelAnimationFrame(state.raf);
       state.raf = 0;
-      // A hidden window has no cursor over it, so the light goes back to centre.
-      state.pointer.in = false;
     } else if (state.started) {
       ensureLoop();
     }
@@ -1141,18 +955,7 @@ function createStarfield(canvas, options) {
 
   window.addEventListener('resize', onResize);
   window.addEventListener('pointermove', onPointerMove, { passive: true });
-  window.addEventListener('blur', onPointerOut);
-  // Focus is the "came back" half of blur: with the pointer still over the window
-  // no pointerenter follows, so without this the lamp would stay centred.
-  window.addEventListener('focus', onPointerEnter);
   document.addEventListener('visibilitychange', onVisibility);
-  // `pointerleave` on the root fires when the pointer leaves the window; the
-  // mousemove/blur pair covers the cases where that event does not.
-  var rootElement = document.documentElement;
-  if (rootElement && typeof rootElement.addEventListener === 'function') {
-    rootElement.addEventListener('pointerleave', onPointerOut);
-    rootElement.addEventListener('pointerenter', onPointerEnter);
-  }
   if (reduceMq) {
     if (reduceMq.addEventListener) reduceMq.addEventListener('change', onReduceChange);
     else if (reduceMq.addListener) reduceMq.addListener(onReduceChange);
@@ -1165,14 +968,7 @@ function createStarfield(canvas, options) {
       stop();
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('blur', onPointerOut);
-      window.removeEventListener('focus', onPointerEnter);
       document.removeEventListener('visibilitychange', onVisibility);
-      var rootElement = document.documentElement;
-      if (rootElement && typeof rootElement.removeEventListener === 'function') {
-        rootElement.removeEventListener('pointerleave', onPointerOut);
-        rootElement.removeEventListener('pointerenter', onPointerEnter);
-      }
       if (reduceMq) {
         if (reduceMq.removeEventListener) reduceMq.removeEventListener('change', onReduceChange);
         else if (reduceMq.removeListener) reduceMq.removeListener(onReduceChange);
@@ -1193,12 +989,20 @@ function createStarfield(canvas, options) {
     },
     /**
      * Switch surface. The palette is CSS; what changes here is the *surface*
-     * model — the map puts a camera in the volume, the dataslate is a still
-     * display — so the loop is started or parked with it.
+     * model — the map projects a volume, the dataslate lays interference on a flat
+     * plate — so the loop is started or parked with it, and a surface that has
+     * never been built gets its population before it is drawn.
      */
     setMode: function (mode) {
       if (opts.mode === mode) return;
       opts.mode = mode;
+      // Only the active surface is built on resize, so switching to one that has
+      // never run has to deal it here rather than draw an empty canvas.
+      if (isLight()) {
+        if (!state.blocks.length) buildBlocks();
+      } else if (!state.stars.length) {
+        buildStars();
+      }
       this.refresh();
       ensureLoop();
     },
@@ -1220,15 +1024,20 @@ function createStarfield(canvas, options) {
         return { u: star.u, v: star.v, z: star.z };
       });
     },
-    /** Draw one frame at a given time (seconds). Tests use it to watch the camera. */
+    /** The dataslate's interference blocks, for the tests (position and size). */
+    blocks: function () {
+      return state.blocks.map(function (block) {
+        return { x: block.x, y: block.y, size: block.w };
+      });
+    },
+    /** Draw one frame at a given time (seconds). Tests use it to step the field. */
     drawAt: function (seconds) {
-      // Settle first: a held frame must show where the light belongs for the
-      // current pointer, not where an easing left it mid-flight.
-      state.pointer.x = state.pointer.tx;
-      state.pointer.y = state.pointer.ty;
-      var target = lightTarget(seconds);
-      state.light.x = target.x;
-      state.light.y = target.y;
+      // Advance the interference to that moment first: a held frame has to show
+      // the field at `seconds`, not wherever the last tick left it. The jump is
+      // clamped, so a large gap is a step rather than a teleport.
+      var dt = clamp(seconds - state.blockTime, 0, 1);
+      state.blockTime = seconds;
+      advanceBlocks(dt);
       draw(seconds, true);
     },
     /**
@@ -1250,16 +1059,6 @@ function createStarfield(canvas, options) {
     resume: function () {
       state.paused = false;
       ensureLoop();
-    },
-    /**
-     * Set the grain blend (0–1) and repaint. Exposed so the visual harness can
-     * put candidate strengths side by side at 1:1; the shipped value is
-     * `GRAIN_ALPHA`.
-     */
-    setGrain: function (alpha) {
-      GRAIN_ALPHA = clamp(Number(alpha) || 0, 0, 1);
-      grainReady = false;
-      draw(0, true);
     },
   };
 }

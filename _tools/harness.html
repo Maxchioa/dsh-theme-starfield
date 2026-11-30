@@ -399,20 +399,10 @@ node _tools/boot.test.js</code></pre>
    * the boot tab's `?t=`: it renders the real code at a chosen time instead of
    * computing a frame the engine would never produce. */
   if (tab === 'app') {
-    // `?at=x,y` puts a synthetic cursor over the sheet: the light follows the
-    // pointer, and a headless capture has no mouse to move.
-    var cursor = params.get('at');
-    if (cursor) {
-      var xy = cursor.split(',');
-      window.dispatchEvent(new PointerEvent('pointermove', {
-        clientX: Number(xy[0]) || 0,
-        clientY: Number(xy[1]) || 0,
-      }));
-    }
     var at = params.get('t');
     var field = window.__dshThemeStarfield && window.__dshThemeStarfield.field;
     if (at !== null && field && typeof field.drawAt === 'function') {
-      // Hold the frame: the light tick repaints every ~83ms, so without this the
+      // Hold the frame: the slate's tick repaints every ~33ms, so without this the
       // capture lands on whatever the tick drew last and every moment looks alike.
       if (typeof field.pause === 'function') field.pause();
       field.drawAt(Number(at) || 0);
@@ -426,12 +416,6 @@ node _tools/boot.test.js</code></pre>
       if (paper) document.body.style.setProperty('--sf-paper-1', paper);
       if (paper2) document.body.style.setProperty('--sf-paper-2', paper2);
       if (field && typeof field.refresh === 'function') field.refresh();
-    }
-    // `?grain=<0..1>` puts a candidate grain strength on the real surface, so the
-    // material can be judged at 1:1 against the note instead of guessed at.
-    var grainAt = params.get('grain');
-    if (grainAt !== null && field && typeof field.setGrain === 'function') {
-      field.setGrain(Number(grainAt));
     }
   }
 

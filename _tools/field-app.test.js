@@ -423,106 +423,84 @@ const light = run('light');
 check('light: engine constructed', !!light);
 check('light: the surface is painted', light && light.ctxStub._skys.length >= 1);
 
-// The dataslate is a display, not a chart: no stars, no routes, no plus-grid.
+// The dataslate is a display, not a chart: no stars, no arcs, no routes.
 check('light: no stars, dots or routes are drawn',
   light.ctxStub._fills.length === 0 && light.ctxStub._strokes.length === 0,
   light.ctxStub._fills.length + ' dots / ' + light.ctxStub._strokes.length + ' strokes');
 
-// ...but it does have a texture: a tiled noise pattern blended over the sheet.
-const grainPasses = light.ctxStub._skys.filter((fill) => fill.style && typeof fill.style === 'object');
-check('light: the grain is painted from a pattern', grainPasses.length >= 1,
-  grainPasses.length + ' pattern fills of ' + light.ctxStub._skys.length + ' fills');
+// The plate is flat: one full-canvas fill in the paper colour and *no* gradients
+// at all. The lamp, the sheen and the recess are gone by design.
+check('light: the plate is a single flat fill', light.ctxStub._radials.length === 0,
+  light.ctxStub._radials.length + ' radial gradients (the plate must be flat)');
+const plate = light.ctxStub._skys[0];
+check('light: the first fill covers the canvas in a colour',
+  plate && plate.w === 1600 && plate.h === 1000 && typeof plate.style === 'string',
+  JSON.stringify({ w: plate && plate.w, h: plate && plate.h, style: typeof (plate && plate.style) }));
 
-// A still *material* with a moving light: the lamp drifts, the grain and the
-// recess do not. Radials are drawn lamp, core, counter-light, recess — in that
-// order — so frame-to-frame the lamp and its core must change and the recess
-// must not.
-function lightRadialsAt(moment) {
-  light.ctxStub._radials.length = 0;
+/* ------------------------------------------------ interference rises upward */
+
+// Blocks are drawn after the plate, as small `fillRect`s, so a frame's fill list is
+// the plate plus every visible block.
+function frameTransfer(moment) {
+  light.ctxStub._skys.length = 0;
   light.field.drawAt(moment);
-  return light.ctxStub._radials.slice();
+  return light.ctxStub._skys.slice(1);
 }
-const early = lightRadialsAt(0);
-const late = lightRadialsAt(40);
-check('the dataslate draws lamp, core, counter-light and recess', early.length === 4, String(early.length));
-check('the lamp moves over time', JSON.stringify(early[0]) !== JSON.stringify(late[0]),
-  'the lamp is at the same place at t=0 and t=40s — the light is baked in');
-check('the core moves with the lamp', JSON.stringify(early[1]) !== JSON.stringify(late[1]));
-check('the core is centred on the lamp', early[0][0] === early[1][0] && early[0][1] === early[1][1],
-  'lamp at ' + JSON.stringify(early[0].slice(0, 2)) + ', core at ' + JSON.stringify(early[1].slice(0, 2)));
-check('the counter-light moves too', JSON.stringify(early[2]) !== JSON.stringify(late[2]));
-check('the recess is geometry, so it stays put', JSON.stringify(early[3]) === JSON.stringify(late[3]),
-  'the recess moved; only the light should');
 
-// It also stays on a slow tick rather than a frame loop: 12fps of light on a still
-// sheet, and zero rAF calls in the light slot.
+const first = frameTransfer(0);
+check('the dataslate has interference marks', first.length > 200, String(first.length));
+check('marks are pixels and streaks, never sheets',
+  first.every((block) => block.w >= 1 && block.w <= 46 && block.h >= 1 && block.h <= 5),
+  JSON.stringify(first.slice(0, 3)));
+
+// Both kinds must exist: single pixels are the texture, streaks are what actually
+// reads as interference on a plate this size.
+const widths = first.map((block) => block.w);
+check('the field mixes single pixels with streaks',
+  widths.some((w) => w <= 5) && widths.some((w) => w >= 8),
+  'widths ' + JSON.stringify(widths.slice(0, 8)));
+
+// Everything rises: after a second and a half, every block that did not respawn is
+// higher than it was. A respawn is allowed to be lower only if it landed *below*
+// the frame, which is what makes the field read as scrolling up.
+const blocksBefore = light.field.blocks();
+light.ctxStub._skys.length = 0;
+light.field.drawAt(1.5);
+const blocksAfter = light.field.blocks();
+check('the field keeps its population', blocksAfter.length === blocksBefore.length,
+  blocksBefore.length + ' -> ' + blocksAfter.length);
+
+const wrongWay = [];
+for (let i = 0; i < blocksAfter.length; i += 1) {
+  const moved = blocksAfter[i].y - blocksBefore[i].y;
+  if (moved > 0 && blocksAfter[i].y < 1000) {
+    wrongWay.push({ i, from: blocksBefore[i].y, to: blocksAfter[i].y });
+  }
+}
+check('every block rises, or respawns below the frame', wrongWay.length === 0,
+  wrongWay.length + ' blocks moved down inside the frame: ' + JSON.stringify(wrongWay.slice(0, 3)));
+
+check('the field is not static',
+  JSON.stringify(blocksBefore) !== JSON.stringify(blocksAfter),
+  'the blocks did not move between t=0 and t=1.5s');
+
+// ...and nothing wanders off the plate.
+const strayed = blocksAfter.filter(
+  (block) => block.x < -8 || block.x > 1608 || block.y < -40 || block.y > 1060
+);
+check('blocks stay on the plate', strayed.length === 0, JSON.stringify(strayed.slice(0, 3)));
+
+// The surface runs on a timer, not on requestAnimationFrame: zero rAF calls.
 check('light: animation runs on a timer, not on rAF', light.win.frames === 0,
   light.win.frames + ' rAF calls');
-check('light: a light tick is scheduled', light.win.timers.length > 0,
-  JSON.stringify(light.win.timers));
+check('light: a tick is scheduled', light.win.timers.length > 0,
+  JSON.stringify(light.win.timers.length));
 
-/* ------------------------------------- the lamp follows the cursor, then centres */
+/* --------------------------- alt-tab: the tick that used to die for good */
 
-// A held frame after settling is the honest way to read the lamp's position: the
-// radial gradient is drawn at `x, y, 0, x, y, r`, so its first two numbers are the
-// light's position in canvas space.
-function lampPosition() {
-  light.ctxStub._radials.length = 0;
-  light.field.drawAt(10);
-  const radial = light.ctxStub._radials[0];
-  return { x: radial[0], y: radial[1] };
-}
-
-const centred = lampPosition();
-check('with no pointer over the sheet, the light is cast at the centre',
-  Math.abs(centred.x - 800) < 20 && Math.abs(centred.y - 460) < 20,
-  JSON.stringify(centred));
-
-// The cursor moves to the upper-left quadrant.
-light.win.emit('pointermove', { clientX: 400, clientY: 250 });
-const followed = lampPosition();
-check('the lamp follows the cursor while it is in bounds',
-  Math.abs(followed.x - 400) < 6 && Math.abs(followed.y - 250) < 6,
-  'expected ~(400, 250), drew ' + JSON.stringify(followed));
-
-// ...and to the lower-right, to prove it is a follow and not a fixed offset.
-light.win.emit('pointermove', { clientX: 1200, clientY: 800 });
-const followedAgain = lampPosition();
-check('the lamp tracks the cursor across the sheet',
-  Math.abs(followedAgain.x - 1200) < 6 && Math.abs(followedAgain.y - 800) < 6,
-  'expected ~(1200, 800), drew ' + JSON.stringify(followedAgain));
-
-// The pointer leaves the window: the cast returns to the centre.
-const leave = light.docListeners.get('pointerleave');
-check('the engine watches the window for the pointer leaving', typeof leave === 'function');
-if (typeof leave === 'function') leave();
-const afterLeave = lampPosition();
-check('when the pointer goes out of bounds the light returns to the centre',
-  Math.abs(afterLeave.x - 800) < 20 && Math.abs(afterLeave.y - 460) < 20,
-  JSON.stringify(afterLeave));
-
-// Coming back in bounds picks the cursor up again.
-const enter = light.docListeners.get('pointerenter');
-if (typeof enter === 'function') enter();
-check('re-entering brings the lamp back to the cursor',
-  Math.abs(lampPosition().x - 1200) < 6, 'did not return to the cursor');
-
-/* --------------------------- alt-tab: the two ways tracking used to die for good */
-
-// 1. Window blur sets the cast to centre; focus must restore tracking even though
-//    no pointerenter fires when the pointer never left the window.
-light.win.emit('blur');
-const blurred = lampPosition();
-check('blurring the window centres the cast',
-  Math.abs(blurred.x - 800) < 20, JSON.stringify(blurred));
-light.win.emit('focus');
-const refocused = lampPosition();
-check('focusing the window restores tracking at the last known cursor position',
-  Math.abs(refocused.x - 1200) < 6, 'expected ~1200, drew ' + JSON.stringify(refocused));
-
-// 2. Hiding the document parks the light tick; coming back has to restart it. The
-//    old code scheduled a tick with `paused` still set, so the tick returned
-//    without rescheduling and the lamp never moved again — the reported bug.
+// Hiding the document parks the tick; coming back has to restart it. The old code
+// scheduled a tick with `paused` still set, so the tick returned without
+// rescheduling and the surface froze for good — the reported bug.
 const visibility = light.docListeners.get('visibilitychange');
 check('the engine watches document visibility', typeof visibility === 'function');
 if (typeof visibility === 'function') {
@@ -538,22 +516,27 @@ if (typeof visibility === 'function') {
   light.doc.hidden = false;
   const timersBeforeRestore = light.win.timers.length;
   visibility();
-  check('showing the window re-arms the light tick',
+  check('showing the window re-arms the tick',
     light.win.timers.length > timersBeforeRestore,
     'timers ' + timersBeforeRestore + ' -> ' + light.win.timers.length);
 
-  // ...and the re-armed tick actually draws and re-arms itself.
-  light.ctxStub._radials.length = 0;
+  // ...and the re-armed tick advances the field, draws, and re-arms itself.
+  const blocksBeforeTick = JSON.stringify(light.field.blocks());
+  light.ctxStub._skys.length = 0;
   const resumed = light.win.timers[light.win.timers.length - 1];
   const timersBeforeTick = light.win.timers.length;
   if (typeof resumed === 'function') resumed();
-  check('the resumed tick draws a frame', light.ctxStub._radials.length > 0,
-    String(light.ctxStub._radials.length));
+  check('the resumed tick draws a frame', light.ctxStub._skys.length > 0,
+    String(light.ctxStub._skys.length));
   check('the resumed tick re-arms itself', light.win.timers.length > timersBeforeTick,
     'timers ' + timersBeforeTick + ' -> ' + light.win.timers.length);
+  check('the resumed tick advances the field',
+    JSON.stringify(light.field.blocks()) !== blocksBeforeTick,
+    'the field did not move after coming back from hidden');
 }
 
 /* --------------------------------------------------------------- setMode */
+
 
 light.field.setMode('dark');
 light.field.refresh();
@@ -571,5 +554,5 @@ if (failures.length) {
 console.log(
   'PASS â€” ' + longLines + ' long strokes, 0 crossing ' + AVOID.length + ' exclusion rects, ' +
   stats.stars + ' stars, ' + stats.edges + ' routes, ' + stats.rings + ' waypoints, ' +
-  'camera navigates / light drifts'
+  'camera navigates / interference rises'
 );

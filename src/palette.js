@@ -214,7 +214,7 @@ const PALETTE_CSS = `
  * Never white: a pure-white inversion reads as a website, not as hardware.
  * ------------------------------------------------------------------------- */
 :root {
-  --sf-void:        #A9ADBA;
+  --sf-void:        #A6A9B1;
   --sf-hull-sunken: #9EA2AF;
   --sf-hull:        #A6AAB7;
   /* The rail is the dataslate's bezel: a shade below the paper, so the column
@@ -276,13 +276,13 @@ const PALETTE_CSS = `
   --sf-star:     #4A5158;
   --sf-grid:     rgba(52, 58, 68, 0.16);
   --sf-vignette: rgba(74, 78, 90, 0.26);
-  --sf-paper-1:  #A9ADBA;
+  --sf-paper-1:  #A6A9B1;
   /* A flat sheet, near enough. The dataslate's paper is matte stock, not a sky:
      the first cut ran #B1B3C1 here, and across a 1600px window the gradient read
      as an overcast band with a bright bulge in the middle. Paper-2 now sits ~7
      values under paper-1, which is enough to suggest a lit surface without
      becoming scenery. */
-  --sf-paper-2:  #9FA3B1;
+  --sf-paper-2:  #A6A9B1;
 }
 
 /* ---------------------------------------------------------------------------

@@ -91,7 +91,7 @@
  * ========================================================================== */
 
 [data-sf-mode="light"] {
-  --sf-void:        #A9ADBA;
+  --sf-void:        #A6A9B1;
   --sf-hull-sunken: #9EA2AF;
   --sf-hull:        #A6AAB7;
   --sf-hull-raised: #B9BCC8;
@@ -129,8 +129,8 @@
   --sf-star:     #4A5158;
   --sf-grid:     rgba(52, 58, 68, 0.16);
   --sf-vignette: rgba(74, 78, 90, 0.26);
-  --sf-paper-1:  #A9ADBA;
+  --sf-paper-1:  #A6A9B1;
   /* Flat stock, not a sky: #B1B3C1 here read as an overcast band once the sheet
      filled a window. Kept ~7 values under paper-1. */
-  --sf-paper-2:  #9FA3B1;
+  --sf-paper-2:  #A6A9B1;
 }

@@ -146,34 +146,29 @@ Facts established while packaging (all verified in the shipped code):
     tuning moved the median star 6px in ten seconds, i.e. nothing. The working
     numbers are ~4px in 1s, ~16px in 5s, near stars ~3× that. Tune the amplitudes
     and frequencies at the top of `cameraAt()` and re-run the tool.
-11. **The light slot is a drawn display, not a recoloured map.** `drawDataslate()`
-    paints a sheet, a *moving* lamp with a counter-light and a sliding sheen, grain
-    and a recess; it draws no stars. The light is a pose (`lightPose(t)`), the
-    material is fixed — the sheet, grain and recess never move. **The lamp follows
-    the cursor while the pointer is over the sheet and falls back to the centre
-    when it leaves** (`pointerleave` on the root, window `blur`, document hidden),
-    eased with a 120ms time constant. The lamp is two radials at one point — a
-    broad base and a bright core (0.15 of the frame, 20%) — because a single broad
-    gradient reads as an uneven sheet, not as a source; the core is what makes a
-    visible pool (31.8 levels of falloff over 380px). The slate redraws on a timer,
-    **not** rAF: ~30fps while the lamp travels, ~12fps once settled (asserted: zero
-    rAF calls in light, a tick scheduled, lamp follows then centres, recess
-    gradient never moves).
-    **Alt-tab hurts twice, and both were bugs:** `ensureLoop()` must clear `paused`
-    for the slate path too — a tick that sees `paused` returns *without re-arming*,
-    so the light dies for good — and `focus` must restore tracking, because blur
-    centres the cast and no `pointerenter` follows when the pointer never left the
-    window. Both have tests that fail on the pre-fix code.
-    Amplitudes are tuned for a 2–4 level drift over minutes; a 0.95×-viewport lamp
-    measured 0.1 level and was invisible. The tone was moved toward the in-game
-    note's screen (≈ lum 200 → 172 of the reference's 147) across the whole light
-    ramp — paper, rail, hulls and the static ladder's light anchors — because
-    shifting one surface token alone makes the rest look wrong. Measure with
-    [`tools/compare-note.py`](../tools/compare-note.py) and
-    [`tools/light-distribution.py`](../tools/light-distribution.py); the harness
-    takes `?paper=#hex&paper2=#hex` for a tone study and `?t=<seconds>` for a held
-    frame (**the controller must be paused first — the light tick repaints every
-    83ms and otherwise overwrites the frozen frame; `pause()` exists for this**).
+11. **The light slot is a flat plate with interference, not a recoloured map.**
+    drawDataslate() fills ONE flat tone (--sf-paper-1, taken from the bright part
+    of the note display) and then draws a field of marks that rises up it: single
+    pixels plus brighter, faster, short-lived streaks, each swaying on one sine and
+    flickering on another, respawning below the frame. No gradient, no lamp, no
+    grain, no recess - two earlier versions tried material (grain matched to the
+    reference, then a cursor-following lamp) and were too subtle to read. Marks that
+    land inside a prose rect are drawn at a third strength, so noise never fights
+    text. The plate redraws on a 33 ms timer, **not** rAF (asserted: zero rAF calls
+    in light, a tick scheduled, plate flat, marks rise or respawn below the frame).
+    **Alt-tab:** nsureLoop() must clear paused for the slate path too - a tick
+    that sees paused returns *without re-arming*, so the surface dies for good;
+    that is still guarded by a test. The harness takes ?t=<seconds> for a held
+    frame (**pause() first - the tick repaints every 33 ms**) and
+    ?paper=#hex&paper2=#hex for a tone study.
+12. **The reference is a screen, and a screen is defined by what moves on it.**
+    Measured against the in-game note: grain matched at 0.7-0.9% (invisible in use),
+    a lamp with a 31.8-level falloff (a mood, not an object). What survives is the
+    note bright tone (~#A6A9B1) and the grammar. Two traps worth keeping: a raw
+    sigma over a tall crop reports the reference shading, not its texture - use
+    high-pass residuals per scale; and the reference *crops* are magnified and
+    re-encoded, so they look far grainier than the screen is (matching them produced
+    plaster). 	ools/grain-compare.py stacks 1:1 patches if the question returns.
 12. **Grain is matched by *scale profile*, not by one sigma.** Three octaves of
     value noise (256/64/20) at 12% overlay give 0.7–0.9% of luminance at 1.5–24px,
     which is what the reference screen measures; white noise at the same strength
