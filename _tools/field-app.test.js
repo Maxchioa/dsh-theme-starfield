@@ -432,11 +432,12 @@ const light = run('light');
 check('light: engine constructed', !!light);
 check('light: the panel is painted', light && light.ctxStub._skys.length >= 1);
 
-// The panel is not a chart: everything stroked is a straight line (grid, orbit
-// dashes, reticles).
-check('light: nothing is stroked as a curve',
-  light.ctxStub._strokes.every((s) => s.kind === 'line'),
-  light.ctxStub._strokes.filter((s) => s.kind !== 'line').length + ' non-line strokes');
+// The panel is a chart, not a star field: the only curve stroked is the ringed
+// planet's ring, and it is tiny.
+const curves = light.ctxStub._strokes.filter((s) => s.kind !== 'line');
+check('light: the only stroked curve is the ringed planet',
+  curves.length <= 1 && curves.every((s) => s.r < 20),
+  curves.length + ' curved strokes');
 
 // It is flat: one full-canvas fill in the paper colour, and no radial gradients.
 check('light: the plate is a single flat fill', light.ctxStub._radials.length === 0,
@@ -477,12 +478,16 @@ const corners = frame0.strokes.filter((s) => {
 check('light: reticle corners are cut into the panel', corners.length >= 8,
   corners.length + ' corner segments');
 
-// Orbit dashes: short chords that are neither grid lines nor reticles.
-const dashes = frame0.strokes.filter((s) => {
-  const length = Math.hypot(s.points[1].x - s.points[0].x, s.points[1].y - s.points[0].y);
-  return length > 0.5 && length < 40;
-});
-check('light: the orrery draws dashed orbits', dashes.length >= 100, dashes.length + ' short chords');
+// Orbit dashes: fine chords. Dense enough to read as a plotted orbit rather than a
+// chain, and never so long that a dash draws the eye.
+const chordLengths = frame0.strokes
+  .map((s) => Math.hypot(s.points[1].x - s.points[0].x, s.points[1].y - s.points[0].y))
+  .filter((length) => length > 0.2 && length < 12);
+const dashes = chordLengths;
+check('light: the orrery dashes its orbits finely', dashes.length >= 400,
+  dashes.length + ' dashes');
+check('light: dashes stay short', dashes.every((length) => length < 12),
+  'longest dash ' + Math.max(...dashes).toFixed(1) + 'px');
 
 // The sweep is a fan of large arcs; the planets are small filled dots. Both exist,
 // and the planets are few — this is an instrument, not a star field.
@@ -491,6 +496,15 @@ const planets = frame0.fills.filter((f) => f.r <= 3.5);
 check('light: the acquisition sweep is drawn', wedges.length >= 10, wedges.length + ' wedge slices');
 check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6,
   planets.length + ' planets');
+
+// ...and they are not the same size: a system, not five beads.
+const sizes = [...new Set(planets.map((p) => Math.round(p.r * 10) / 10))];
+check('light: planets differ in size', sizes.length >= 3, JSON.stringify(sizes));
+
+// The orrery is centred on the canvas, not parked in a corner.
+check('light: the orrery is centred',
+  wedges.every((w) => Math.abs(w.x - 800) < 1 && Math.abs(w.y - 500) < 1),
+  JSON.stringify(wedges.slice(0, 2).map((w) => [w.x, w.y])));
 
 /* --------------------------------------------------------- the instrument moves */
 
@@ -518,6 +532,37 @@ check('light: animation runs on a timer, not on rAF', light.win.frames === 0,
   light.win.frames + ' rAF calls');
 check('light: a tick is scheduled', light.win.timers.length > 0,
   String(light.win.timers.length));
+
+/* ------------------------------------- scrolling must not touch the instrument */
+
+// The reported flicker. Two causes, both fixed, both asserted here:
+//  (a) refresh() repainted at t=0, so every scroll rewound the sweep;
+//  (b) orbit dashes were rect-tested, so the rects moved with the transcript and
+//      toggled a few dozen dashes on and off.
+const beforeScroll = frame0.strokes.length;
+AVOID.length = 0;
+AVOID.push(
+  { left: 560, top: 24, width: 700, height: 220 },
+  { left: 560, top: 300, width: 700, height: 260 },
+  COMPOSER
+);
+// The engine asks performance.now() for the panel's clock, so the test can pin it.
+global.performance = { now: () => 21000 };
+light.ctxStub._strokes.length = 0;
+light.ctxStub._fills.length = 0;
+light.field.refresh();
+const afterScroll = light.ctxStub._strokes.slice();
+check('light: scrolling does not change how much the panel draws',
+  afterScroll.length === beforeScroll,
+  beforeScroll + ' -> ' + afterScroll.length + ' strokes');
+const sweepOnRefresh = anglesAt(light.ctxStub._fills.slice());
+const sweepAt21 = anglesAt(panelFrame(21).fills);
+check('light: a scroll refresh repaints the current moment',
+  JSON.stringify(sweepOnRefresh) === JSON.stringify(sweepAt21),
+  'refresh drew a different moment than t=21s');
+check('light: a scroll refresh does not rewind the sweep',
+  JSON.stringify(sweepOnRefresh) !== JSON.stringify(anglesAt(frame0.fills)),
+  'the sweep snapped back to its start on refresh');
 /* --------------------------- alt-tab: the tick that used to die for good */
 
 // Hiding the document parks the tick; coming back has to restart it. The old code

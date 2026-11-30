@@ -558,6 +558,9 @@ function createStarfield(canvas, options) {
   var SWEEP_SLICES = 26;
   var PLANET_PERIODS = [26, 41, 57, 78, 96];
   var PLANET_PHASES = [0.4, 2.1, 4.0, 1.2, 3.3];
+  // Radii in px: a system of different worlds, not five identical beads.
+  var PLANET_SIZES = [4.2, 2.2, 3.0, 1.9, 3.6];
+  var PLANET_RINGED = [false, false, true, false, false];
 
   /**
    * The engraved technical grid.
@@ -623,16 +626,17 @@ function createStarfield(canvas, options) {
   }
 
   /**
-   * The orrery's centre: low and right of the reading column, so the rings open
-   * into the empty half of the panel rather than into the paragraphs.
+   * The orrery's centre: the canvas centre, a touch above it so the rings sit
+   * behind the reading column the way the reference's display sits behind its
+   * labels. The instrument is a *ground*: it is drawn everywhere and never dodges.
    */
   function orreryCentre() {
-    return { x: state.width * 0.70, y: state.height * 0.68 };
+    return { x: state.width * 0.5, y: state.height * 0.5 };
   }
 
   /** Radius of the outermost ring for this canvas. */
   function orreryRadius() {
-    return Math.min(state.width, state.height) * 0.30;
+    return Math.min(state.width, state.height) * 0.38;
   }
 
   /** Ring `i`'s radius, evenly spaced from 0.34 to 1.0 of the orrery radius. */
@@ -641,30 +645,34 @@ function createStarfield(canvas, options) {
   }
 
   /**
-   * The orbits: dashed rings, one dash at a time.
+   * The orbits: finely dashed rings.
    *
-   * Drawn dash by dash rather than with `setLineDash` because each dash has to be
-   * tested against the prose rects — a ring crossing a paragraph is exactly the
-   * interference the grid was accused of, and a dashed line is more distracting
-   * than a solid one when it does it.
+   * Drawn dash by dash — not with `setLineDash` — because the dash length has to
+   * scale with each ring's circumference to keep the rhythm even. The first
+   * version used 56 coarse dashes per ring, which read as a chain rather than as a
+   * plotted orbit; the count now follows the radius, so every ring is dashed at
+   * roughly the same pitch whatever its size.
+   *
+   * They are *not* tested against the prose rects. They were, and the result was
+   * that every scroll toggled a few dozen dashes on and off — the rects move with
+   * the transcript, so a stable drawing cannot be made from them. Continuity wins:
+   * the rings run behind the text at an alpha far below the text's weight.
    */
-  function drawOrbits(blocked, centre) {
-    var dashOf = 56;
+  function drawOrbits(centre) {
     for (var ring = 0; ring < ORBIT_COUNT; ring += 1) {
       var radius = orbitRadius(ring);
-      ctx2d.strokeStyle = ring % 2 === 0 ? cssVar('--sf-border-2', 'rgba(31,39,50,0.16)') : colors.grid;
+      var dashes = Math.max(80, Math.round(radius / 2.6));
+      // All rings at one weight: at 0.035 only the outermost read at all, which
+      // made the instrument look like a single arc. Fine dashes carry lightness
+      // better than a low alpha does.
+      ctx2d.strokeStyle = 'rgba(47, 76, 121, 0.12)';
       ctx2d.lineWidth = 1;
-      for (var step = 0; step < dashOf; step += 1) {
-        var a0 = (step / dashOf) * TAU;
-        var a1 = a0 + (TAU / dashOf) * 0.58;
-        var x0 = centre.x + Math.cos(a0) * radius;
-        var y0 = centre.y + Math.sin(a0) * radius;
-        var x1 = centre.x + Math.cos(a1) * radius;
-        var y1 = centre.y + Math.sin(a1) * radius;
-        if (strokeBlocked(x0, y0, x1, y1, blocked)) continue;
+      for (var step = 0; step < dashes; step += 1) {
+        var a0 = (step / dashes) * TAU;
+        var a1 = a0 + (TAU / dashes) * 0.45;
         ctx2d.beginPath();
-        ctx2d.moveTo(x0, y0);
-        ctx2d.lineTo(x1, y1);
+        ctx2d.moveTo(centre.x + Math.cos(a0) * radius, centre.y + Math.sin(a0) * radius);
+        ctx2d.lineTo(centre.x + Math.cos(a1) * radius, centre.y + Math.sin(a1) * radius);
         ctx2d.stroke();
       }
     }
@@ -676,17 +684,13 @@ function createStarfield(canvas, options) {
    * wedge passes over text it dims rather than disappears — a scan that blanks at
    * a paragraph would look broken.
    */
-  function drawSweep(t, blocked, centre) {
+  function drawSweep(t, centre) {
     var spin = (t / SWEEP_PERIOD) * TAU;
     var radius = orreryRadius() * 1.12;
     for (var slice = 0; slice < SWEEP_SLICES; slice += 1) {
       var a0 = spin - SWEEP_SPREAD * (slice / SWEEP_SLICES);
       var a1 = spin - SWEEP_SPREAD * ((slice + 1) / SWEEP_SLICES);
       var alpha = 0.045 * (1 - slice / SWEEP_SLICES);
-      var mid = (a0 + a1) / 2;
-      var probeX = centre.x + Math.cos(mid) * radius * 0.6;
-      var probeY = centre.y + Math.sin(mid) * radius * 0.6;
-      if (pointBlocked(probeX, probeY, blocked)) alpha *= 0.3;
       ctx2d.fillStyle = 'rgba(47, 76, 121, ' + alpha.toFixed(3) + ')';
       ctx2d.beginPath();
       ctx2d.moveTo(centre.x, centre.y);
@@ -698,33 +702,47 @@ function createStarfield(canvas, options) {
     // fan of translucent slices into a *sweep* — the eye follows the line.
     var edgeX = centre.x + Math.cos(spin) * radius;
     var edgeY = centre.y + Math.sin(spin) * radius;
-    if (!strokeBlocked(centre.x, centre.y, edgeX, edgeY, blocked)) {
-      ctx2d.strokeStyle = 'rgba(47, 76, 121, 0.16)';
-      ctx2d.lineWidth = 1;
-      ctx2d.beginPath();
-      ctx2d.moveTo(centre.x, centre.y);
-      ctx2d.lineTo(edgeX, edgeY);
-      ctx2d.stroke();
-    }
+    ctx2d.strokeStyle = 'rgba(47, 76, 121, 0.16)';
+    ctx2d.lineWidth = 1;
+    ctx2d.beginPath();
+    ctx2d.moveTo(centre.x, centre.y);
+    ctx2d.lineTo(edgeX, edgeY);
+    ctx2d.stroke();
   }
 
   /**
-   * Planets travelling the rings: one per orbit, slow (26–96s per revolution),
-   * each a 2–3px dot in one of the panel's four accents. This is the part that
-   * makes the panel read as *live* rather than as a printed diagram — small
-   * enough that it never competes with a line of prose.
+   * Planets travelling the rings: one per orbit, slow (26–96s per revolution), each
+   * a dot in one of the panel's four accents and its own size — a system of
+   * different worlds, not five identical beads. The third carries a ring, because
+   * the reference's display does, and because it is the one detail that makes a
+   * dot read as a *planet* at 3px.
+   *
+   * No prose test here either: a planet that vanished behind a paragraph and
+   * reappeared after a scroll was the other half of the flicker.
    */
-  function drawPlanets(t, blocked, centre) {
-    var tones = [colors.accent, colors.route, colors.ok, colors.alert, colors.ink];
+  function drawPlanets(t, centre) {
+    // The panel's four accents, cycling: never the ink, which read as a hole in the
+    // paper rather than as a world.
+    var tones = [colors.accent, colors.route, colors.ok, colors.alert];
     for (var i = 0; i < ORBIT_COUNT; i += 1) {
       var angle = (t / PLANET_PERIODS[i]) * TAU + PLANET_PHASES[i];
       var radius = orbitRadius(i);
       var x = centre.x + Math.cos(angle) * radius;
       var y = centre.y + Math.sin(angle) * radius;
-      if (pointBlocked(x, y, blocked)) continue;
+      var size = PLANET_SIZES[i % PLANET_SIZES.length];
+      if (PLANET_RINGED[i % PLANET_RINGED.length]) {
+        // A flat ellipse, squashed to suggest an orbital plane rather than a halo.
+        ctx2d.strokeStyle = 'rgba(31, 39, 50, 0.34)';
+        ctx2d.lineWidth = 1;
+        ctx2d.beginPath();
+        ctx2d.ellipse
+          ? ctx2d.ellipse(x, y, size * 2.1, size * 0.8, -0.4, 0, TAU)
+          : ctx2d.arc(x, y, size * 2.1, 0, TAU);
+        ctx2d.stroke();
+      }
       ctx2d.fillStyle = tones[i % tones.length];
       ctx2d.beginPath();
-      ctx2d.arc(x, y, i === 0 ? 3 : 2.4, 0, TAU);
+      ctx2d.arc(x, y, size, 0, TAU);
       ctx2d.fill();
     }
   }
@@ -745,11 +763,10 @@ function createStarfield(canvas, options) {
     drawGrid();
 
     // 3. the instrument
-    var blocked = avoidRects();
     var centre = orreryCentre();
-    drawSweep(t, blocked, centre);
-    drawOrbits(blocked, centre);
-    drawPlanets(t, blocked, centre);
+    drawSweep(t, centre);
+    drawOrbits(centre);
+    drawPlanets(t, centre);
 
     // 4. the machined corners on top of everything
     drawReticles();
@@ -1082,7 +1099,10 @@ function createStarfield(canvas, options) {
     refresh: function () {
       readColors();
       buildStrokes();
-      draw(0, prefersReduced());
+      // Repaint at the *current* moment. Drawing at 0 made the panel snap its
+      // sweep back to the start on every scroll, which read as a flicker: the
+      // client refreshes on scroll, so a page of scrolling rewound the instrument.
+      draw(isLight() ? nowSeconds() : 0, prefersReduced());
     },
     /**
      * Switch surface. The palette is CSS; what changes here is the *surface*

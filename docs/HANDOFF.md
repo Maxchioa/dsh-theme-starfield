@@ -156,10 +156,14 @@ Facts established while packaging (all verified in the shipped code):
     0.10 - at 0.10/0.24 it competed with 14px text, which is the one thing a
     background may never do) + orange reticle corners + an ORRERY: five dashed
     orbit rings, a 26-slice acquisition sweep with a hairline leading edge rotating
-    once per 14s, and a planet per ring on a 26-96s period. Orbit dashes skip prose,
-    planets are never drawn inside a prose rect, and the sweep dims to 30% under
-    text (dimmer, never absent - a clean gap reads as a dashed line anyway). Plates
-    are navy and the action block is orange.
+    once per 14s, and a planet per ring on a 26-96s period. The orrery is centred on
+    the canvas and its rings are dashed at radius/2.6 with a 45% duty (56 coarse
+    dashes read as a chain); planets run 1.9-4.2px, one carrying a ring.
+    **Two flicker bugs, both fixed and both tested:** the panel used to skip dashes
+    and planets inside prose rects, which toggled dozens of them on every scroll -
+    it now ignores the rects entirely and stays continuous at alphas below the text
+    weight; and refresh() repainted at t=0, rewinding the sweep on every scroll - it
+    now repaints at nowSeconds(). Plates are navy and the action block is orange.
     The livery flag's fourth bar is the only livery token that changes per slot
     (chalk on navy, navy on the star map light plate). The panel redraws on a 33ms
     timer, never rAF, and is stateless: grid/reticles/scan are functions of the

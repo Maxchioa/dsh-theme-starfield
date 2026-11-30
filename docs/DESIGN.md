@@ -452,11 +452,33 @@ which read as strongly as the body text and made paragraphs harder to scan — t
 one thing a background may never do. It is now 0.035 minor / 0.10 major with a
 wider cell, and the text is unmistakably the figure while the grid is the ground.
 
-**The instrument yields to the prose.** Orbit dashes are tested individually and
-skipped where they would cross a paragraph; planets are never drawn inside a prose
-rect; the sweep dims to 30% where it passes over text. A background that blanks at
-a paragraph would look broken, so the rule is *dimmer*, never *absent* — except for
-a dash, where a clean gap reads as a dashed line anyway.
+**The panel is continuous, and that is a bug fix.** Orbit dashes were tested one at
+a time and skipped where they crossed a paragraph, planets were skipped inside prose
+rects, and the sweep dimmed under text. It looked principled and it *flickered*: the
+rects move with the transcript, so every scroll toggled a few dozen dashes on and
+off. A stable drawing cannot be made from rects that move, so the panel no longer
+consults them at all — it is drawn everywhere, at alphas far below the text\'s
+weight. Continuity is the thing that stops the flicker.
+
+**A second flicker had nothing to do with the drawing.** 
+efresh() — which the
+client calls on scroll — repainted at 	 = 0, so every scroll rewound the sweep to
+its start and snapped the planets back. It now repaints at 
+owSeconds(). Both
+causes are covered by tests that fail on the old code: a scroll refresh must draw
+the same amount as before, at the same moment.
+
+**Centred, and finely dashed.** The orrery sits at the canvas centre, radius 0.38 of
+the short side, rings from 0.34 to 1.0 of that. Each ring is dashed at
+
+adius / 2.6 dashes with a 45% duty — a uniform pitch whatever the radius, instead
+of the first version\'s 56 coarse dashes per ring, which read as a chain. All five
+rings share one weight (navy at 0.12): at 0.035 only the outer ring read at all and
+the instrument looked like a single arc.
+
+**Planets differ.** Sizes run 1.9–4.2px, each in one of the panel\'s four accents
+(never the ink, which read as a hole in the paper), and the third carries a squashed
+ring — the one detail that makes a 3px dot read as a world rather than a bead.
 
 **The sweep, not a scanline.** A rising band was the first moving part and it read
 as a loading state. The reference's innovation is the acquisition sweep, and it
