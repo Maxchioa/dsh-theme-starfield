@@ -77,60 +77,84 @@
   --sf-brand-blue: #4D6BFE;
 
   /* -- type --------------------------------------------------------------- */
-  --sf-font-display: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  --sf-font-display: "Jura", Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
   --sf-font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --sf-font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --sf-font-mono: "Roboto Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
   --sf-tracking-label: 0.17em;
   --sf-stretch: 88%;
 }
 
 /* =============================================================================
- * Dataslate — light variant.
- * Paper is gray-lavender, not white; ink is slate, not black; the "space" of
- * the dark theme becomes the paper's own fibre and faint printed marks.
+ * NASA-punk — light variant.
+ * A 1970s mission-console panel: warm paper stock, navy engraving, orange as the
+ * working colour, brass as the nominal readout, red for faults, navy plates for
+ * the stencilled headers. The four accents are the NASA-Punk Observatory's own
+ * (#e06236 / #d7ab61 / #c82337 / #2f4c79); the ground and the ink are the
+ * inversion that a light slot needs.
  * ========================================================================== */
 
 [data-sf-mode="light"] {
-  --sf-void:        #A6A9B1;
-  --sf-hull-sunken: #9EA2AF;
-  --sf-hull:        #A6AAB7;
-  --sf-hull-raised: #B9BCC8;
-  --sf-hull-high:   #C3C6D0;
+  --sf-void:        #E8E3D6;
+  --sf-hull-sunken: #DAD4C4;
+  --sf-hull:        #E2DCCD;
+  --sf-rail:        #D3CDBC;
+  --sf-hull-raised: #F2EEE3;
+  --sf-hull-high:   #F7F4EB;
+  --sf-raise-hover: #FBF9F2;
 
-  --sf-bar:         #747879;
-  /* Pure white, not near-white: on #747879 the label lands at ~4.4:1, and
-     these are 9.5px tracked capitals where every point of contrast counts. */
-  --sf-bar-ink:     #FFFFFF;
-  /* Secondary plates sit *below* the primary bar, as the dataslate's inactive
-     tab does — so this has to stay darker than --sf-bar, not lighter. */
-  --sf-bar-dim:     #5D6162;
-  --sf-bar-dim-ink: #F2F3F4;
+  --sf-bar:         #2F4C79;
+  --sf-bar-ink:     #F4F1E7;
+  --sf-bar-dim:     #26405F;
+  --sf-bar-dim-ink: #E9E4D8;
 
-  --sf-line:        rgba(52, 58, 68, 0.26);
-  --sf-line-strong: rgba(52, 58, 68, 0.42);
+  --sf-border-1:    rgba(31, 39, 50, 0.10);
+  --sf-border-2:    rgba(31, 39, 50, 0.16);
+  --sf-border-3:    rgba(31, 39, 50, 0.24);
+  --sf-border-4:    rgba(31, 39, 50, 0.34);
+  --sf-line:        rgba(31, 39, 50, 0.18);
+  --sf-line-strong: rgba(31, 39, 50, 0.30);
 
-  --sf-ink:         #363B43;
-  --sf-ink-2:       #4E5560;
-  --sf-ink-3:       #6E767F;
-  --sf-ink-inverse: #EDEDF1;
+  --sf-ink:         #1F2732;
+  --sf-ink-2:       #4A5563;
+  --sf-ink-3:       #6E7885;
+  --sf-ink-inverse: #F2EEE3;
 
-  --sf-action:      #363B43;
-  --sf-action-ink:  #EFEFF3;
+  --sf-action:        #E06236;
+  --sf-action-hover:  #C9542C;
+  --sf-action-dimmed: rgba(224, 98, 54, 0.42);
+  --sf-action-ink:    #191D24;
 
-  --sf-route:  #267F91;
-  --sf-accent: #B4681A;
-  --sf-ok:     #4A7A36;
-  --sf-alert:  #A8443C;
+  --sf-route:      #2F4C79;
+  --sf-route-tint: rgba(47, 76, 121, 0.16);
+  --sf-accent:     #E06236;
+  --sf-ok:         #D7AB61;
+  --sf-alert:      #C82337;
 
-  --sf-cell-key: rgba(52, 58, 68, 0.10);
-  --sf-cell-val: rgba(52, 58, 68, 0.04);
-  --sf-cell-alt: rgba(255, 255, 255, 0.06);
+  --sf-cell-key:        rgba(31, 39, 50, 0.08);
+  --sf-cell-key-strong: rgba(31, 39, 50, 0.16);
+  --sf-cell-val:        rgba(31, 39, 50, 0.04);
+  --sf-cell-alt:        rgba(255, 255, 255, 0.30);
 
-  --sf-star:     #4A5158;
-  --sf-grid:     rgba(52, 58, 68, 0.16);
-  --sf-vignette: rgba(74, 78, 90, 0.26);
-  --sf-paper-1:  #A6A9B1;
-  /* Flat stock, not a sky: #B1B3C1 here read as an overcast band once the sheet
-     filled a window. Kept ~7 values under paper-1. */
-  --sf-paper-2:  #A6A9B1;
+  --sf-scrim-1:            rgba(20, 26, 35, 0.30);
+  --sf-scrim-2:            rgba(20, 26, 35, 0.16);
+  --sf-scrim-3:            rgba(20, 26, 35, 0.52);
+  --sf-scrim-drop:         rgba(232, 227, 214, 0.75);
+  --sf-scrim-toolbar:      rgba(31, 39, 50, 0.10);
+  --sf-scrim-toolbar-strong: rgba(31, 39, 50, 0.18);
+  --sf-scrim-invisible:    rgba(31, 39, 50, 0.06);
+  --sf-skeleton:           rgba(31, 39, 50, 0.07);
+  --sf-shimmer:            rgba(31, 39, 50, 0.22);
+  --sf-switch-thumb:       #FFFFFF;
+
+  --sf-scroll:       #B9B3A2;
+  --sf-scroll-hover: #A39D8C;
+  --sf-scroll-2:     #C4BEAD;
+  --sf-scroll-hover-2: #AFA997;
+
+  /* Plotter paper: the technical grid is navy, the marks on it are ink. */
+  --sf-star:     #2F4C79;
+  --sf-grid:     rgba(31, 39, 50, 0.10);
+  --sf-vignette: rgba(60, 52, 36, 0.18);
+  --sf-paper-1:  #E8E3D6;
+  --sf-paper-2:  #E8E3D6;
 }

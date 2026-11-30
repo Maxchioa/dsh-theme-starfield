@@ -418,64 +418,50 @@ Two consequences worth stating plainly:
 Dark card headers now measure `#161C26` on a `#10151E` body, exactly layers 2 and
 1, instead of a stock `#2c2c2e` neutral grey.
 
-### The light slot is a flat plate with interference
+### The light slot is a NASA-punk console panel
 
-Three attempts, and the first two failed the same way: they treated the light slot
-as a *material* and made it so subtle that it read as nothing.
+The light slot was rebuilt from scratch against
+[flowersauce/NASA-Punk_Observatory](https://github.com/flowersauce/NASA-Punk_Observatory)
+— a Three.js solar-system terminal built in Starfield's aerospace-industrial
+language. Its own token sheet is four accents on a dark ground:
 
-1. **Grain matched to the note's fibre.** Measured, matched at 0.7–0.9% across
-   scales — and invisible in use. The reference is a photograph of a screen; a real
-   screen's texture at 1:1 is not the point.
-2. **A lamp that followed the cursor.** Lovely to describe, faint on screen even
-   after the core was added: a moving gradient on a mid-tone plate is a mood, not
-   an object.
-3. **What ships: a flat plate, and interference moving up it.** One tone, taken
-   from the bright part of the note's display (`#A6A9B1`), and the only motion a
-   field of marks that rises, jitters and flickers — the panel refreshing, with the
-   occasional glitch. It is the first version that says "screen" at a glance
-   instead of "slightly uneven paper".
+| reference token | value | ours (light slot) |
+| --- | --- | --- |
+| `--const-orange` | `#e06236` | working colour: action block, reticles, metrics |
+| `--const-yellow` | `#d7ab61` | nominal readout (`ok`), scrollbars |
+| `--const-red` | `#c82337` | faults, deletions |
+| `--const-blue` | `#2f4c79` | plates, links, selection, the technical grid |
+| `--text-dim` | `#6d7d8c` | tertiary ink |
+| `--bg-navy` | `#0e141f` | inverted: the ground becomes cream `#E8E3D6` |
 
-**The plate is flat by design.** One `fillRect` in `--sf-paper-1`, no gradient, no
-vignette, no lamp. `--sf-paper-2` now equals it in the light slot, so nothing can
-reintroduce a falloff by accident. What makes the surface interesting is the noise
-on top, not the ground.
+The four accents are kept **exactly**; only the ground and the ink are inverted,
+because a light slot needs a light ground and the reference has none. Its type
+pairing is kept in the stacks too: **Jura** for display, **Roboto Mono** for data.
+Neither is bundled (the package ships no font assets), so both stacks fall back to
+Bahnhof/Bahnschrift and Cascadia Mono — and sharpen the day the fonts are installed.
 
-**Two kinds of mark, because one is not enough.** Uniform speckle reads as a dirty
-lens:
+**The panel.** One flat cream fill, an engraved technical grid (a light rule every
+24px, a heavier one every five cells), reticle corners cut 16px in from the edges
+in the working orange, one slow scan band rising at 26px/s, and a single hairline
+edge. The panel itself never moves: the grid is printed, the reticles are machined,
+and only the scan travels — an instrument being read, not a display being animated.
 
-| kind | share | width | alpha | speed | life |
-| --- | --- | --- | --- | --- | --- |
-| pixel | 86% | 1–5 px square | 0.12–0.28 | 9–37 px/s | 2.5–11 s |
-| **streak** | 14% | 8–46 × 1–2 px | 0.26–0.52 | 26–60 px/s | 0.7–2.3 s |
+**The plate is navy.** `--sf-bar` is `#2F4C79` with cream ink, so the brand plate
+reads as a stencilled mission-console header rather than a strip of grey. The
+livery flag on its leading edge now ends in **chalk** instead of navy — the fourth
+bar has to contrast with the plate it is printed on, which is why that one bar is
+the only livery token that changes between slots.
 
-The streaks are the whole effect: a few pixels wide, brighter, faster, gone in
-under a second. Measured on empty plate, ~0.6% of pixels differ from the plate by
-more than two levels and peaks reach +30–40, which is what reads at a glance.
+**The action block is orange.** `--sf-action` is `#E06236` with near-black
+engraving (`#191D24`), and `--sf-action` also feeds `--dsw-alias-button-primary`,
+so the send button and primary buttons invert the way a console key does.
 
-**Everything rises.** Each mark moves up at its own speed, sways a pixel or two on
-its own sine, and flickers on another; when it leaves the top (or its life runs
-out) it respawns *below* the frame in the same column, so the field reads as
-scrolling up rather than as popping in.
-
-**Interference may cross the reading column, but may not fight the prose.** A mark
-that lands inside a prose rect is drawn at a third of its strength. The plate is
-behind the transcript everywhere, so "avoid the text" cannot mean "skip the
-column" — that would leave a clean hole in the noise exactly where the eye is.
-
-**The tick, not a loop.** The plate redraws on a 33 ms timer — ~30fps, cheap for a
-few hundred `fillRect`s — and never on `requestAnimationFrame`, which the map owns.
-`_tools/field-app.test.js` asserts the light slot requests **zero** animation
-frames, that the plate is a single flat fill with no radial gradients, that marks
-are pixels and streaks rather than sheets, that every mark rises or respawns below
-the frame, and that a hidden-then-shown window re-arms the tick (a tick that sees
-`paused` returns *without* re-arming, which is how the surface used to freeze for
-good after an alt-tab).
-
-**What the reference gave us, after all that.** Its bright tone (`#A6A9B1`), its
-"the display is the surface" grammar — and the conviction that a screen is defined
-by what moves on it, not by its texture. The tone is the only thing left; the grain
-and the lamp were attempts to make a static plate interesting, and the moving
-interference does that job better, in less code.
+**What it replaced.** Two earlier light surfaces lived here: grain matched to the
+in-game note's fibre (measured to 0.7–0.9% and invisible in use) and a cursor-
+following lamp (a mood, not an object). Both were attempts to make a static plate
+interesting. The NASA-punk panel does it with printed structure and one moving
+scan, in less code and with a vocabulary that comes from the reference rather than
+from guesswork.
 
 ## Two rendering bugs the stills caught
 

@@ -26,6 +26,7 @@ function makeContext() {
   const fills = [];
   const skys = [];
   const radials = [];
+  const linears = [];
   let path = [];
   let cursor = null;
 
@@ -42,11 +43,14 @@ function makeContext() {
     restore() {},
     setTransform() {},
     clearRect() {},
-    createLinearGradient() {
+    createLinearGradient(x0, y0, x1, y1) {
+      // Recorded with its arguments: the panel's scan is a linear gradient, so
+      // "the scan moves" is those numbers changing between frames.
+      linears.push([x0, y0, x1, y1]);
       return gradient;
     },
-    // Recorded with its arguments: the dataslate's lamp is a radial gradient, and
-    // "the light moves" means those numbers change between frames.
+    // Recorded with its arguments: a radial gradient would mean the plate is no
+    // longer flat.
     createRadialGradient(x0, y0, r0, x1, y1, r1) {
       radials.push([x0, y0, r0, x1, y1, r1]);
       return gradient;
@@ -92,14 +96,15 @@ function makeContext() {
     },
     stroke() {
       for (const op of path) {
-        if (op.kind === 'line') strokes.push({ kind: 'line', points: [op.from, op.to] });
-        if (op.kind === 'arc') strokes.push({ kind: 'arc', points: op.points });
+        if (op.kind === 'line') strokes.push({ kind: 'line', points: [op.from, op.to], style: this.strokeStyle });
+        if (op.kind === 'arc') strokes.push({ kind: 'arc', points: op.points, style: this.strokeStyle });
       }
     },
     _strokes: strokes,
     _fills: fills,
     _skys: skys,
     _radials: radials,
+    _linears: linears,
   };
   return ctx;
 }
@@ -417,19 +422,18 @@ check('the smaller canvas still gets a full field',
   resizedDots.length > 40 && resizedDots.every((d) => d.x > -200 && d.x < 1400 && d.y > -200 && d.y < 1000),
   resizedDots.length + ' dots');
 
-/* ----------------------------------------------------------- light surface */
+/* ------------------------------------------------- spot: the NASA-punk panel */
 
 const light = run('light');
 check('light: engine constructed', !!light);
-check('light: the surface is painted', light && light.ctxStub._skys.length >= 1);
+check('light: the panel is painted', light && light.ctxStub._skys.length >= 1);
 
-// The dataslate is a display, not a chart: no stars, no arcs, no routes.
+// The panel is not a chart: no arcs, no dots.
 check('light: no stars, dots or routes are drawn',
-  light.ctxStub._fills.length === 0 && light.ctxStub._strokes.length === 0,
-  light.ctxStub._fills.length + ' dots / ' + light.ctxStub._strokes.length + ' strokes');
+  light.ctxStub._fills.length === 0 && light.ctxStub._strokes.every((s) => s.kind === 'line'),
+  light.ctxStub._fills.length + ' arcs / ' + light.ctxStub._strokes.length + ' strokes');
 
-// The plate is flat: one full-canvas fill in the paper colour and *no* gradients
-// at all. The lamp, the sheen and the recess are gone by design.
+// It is flat: one full-canvas fill in the paper colour, and no radial gradients.
 check('light: the plate is a single flat fill', light.ctxStub._radials.length === 0,
   light.ctxStub._radials.length + ' radial gradients (the plate must be flat)');
 const plate = light.ctxStub._skys[0];
@@ -437,65 +441,53 @@ check('light: the first fill covers the canvas in a colour',
   plate && plate.w === 1600 && plate.h === 1000 && typeof plate.style === 'string',
   JSON.stringify({ w: plate && plate.w, h: plate && plate.h, style: typeof (plate && plate.style) }));
 
-/* ------------------------------------------------ interference rises upward */
+/* ---------------------------------------------------- grid, reticles, scan */
 
-// Blocks are drawn after the plate, as small `fillRect`s, so a frame's fill list is
-// the plate plus every visible block.
-function frameTransfer(moment) {
-  light.ctxStub._skys.length = 0;
+function panelFrame(moment) {
+  light.ctxStub._strokes.length = 0;
+  light.ctxStub._linears.length = 0;
   light.field.drawAt(moment);
-  return light.ctxStub._skys.slice(1);
+  return {
+    strokes: light.ctxStub._strokes.slice(),
+    linears: light.ctxStub._linears.slice(),
+  };
 }
 
-const first = frameTransfer(0);
-check('the dataslate has interference marks', first.length > 200, String(first.length));
-check('marks are pixels and streaks, never sheets',
-  first.every((block) => block.w >= 1 && block.w <= 46 && block.h >= 1 && block.h <= 5),
-  JSON.stringify(first.slice(0, 3)));
+const frame0 = panelFrame(0);
+const verticals = frame0.strokes.filter((s) => s.points[0].x === s.points[1].x);
+const horizontals = frame0.strokes.filter((s) => s.points[0].y === s.points[1].y);
+check('light: the technical grid is drawn',
+  verticals.length >= 20 && horizontals.length >= 12,
+  verticals.length + ' vertical, ' + horizontals.length + ' horizontal rules');
 
-// Both kinds must exist: single pixels are the texture, streaks are what actually
-// reads as interference on a plate this size.
-const widths = first.map((block) => block.w);
-check('the field mixes single pixels with streaks',
-  widths.some((w) => w <= 5) && widths.some((w) => w >= 8),
-  'widths ' + JSON.stringify(widths.slice(0, 8)));
+// Reticles are the only strokes in the working orange, and there are four Ls.
+const accentStrokes = frame0.strokes.filter((s) => typeof s.style === 'string' && s.style !== '#000' && s.style === light.ctxStub._strokes[0].style);
+void accentStrokes;
+const corners = frame0.strokes.filter((s) => {
+  const xs = [s.points[0].x, s.points[1].x];
+  const ys = [s.points[0].y, s.points[1].y];
+  const nearX = Math.min(...xs) < 40 || Math.max(...xs) > 1560;
+  const nearY = Math.min(...ys) < 40 || Math.max(...ys) > 960;
+  return nearX && nearY;
+});
+check('light: reticle corners are cut into the panel', corners.length >= 8,
+  corners.length + ' corner segments');
 
-// Everything rises: after a second and a half, every block that did not respawn is
-// higher than it was. A respawn is allowed to be lower only if it landed *below*
-// the frame, which is what makes the field read as scrolling up.
-const blocksBefore = light.field.blocks();
-light.ctxStub._skys.length = 0;
-light.field.drawAt(1.5);
-const blocksAfter = light.field.blocks();
-check('the field keeps its population', blocksAfter.length === blocksBefore.length,
-  blocksBefore.length + ' -> ' + blocksAfter.length);
+// The scan is the only thing that moves, and it moves upward.
+const earlier = frame0.linears;
+const later = panelFrame(20).linears;
+check('light: the scan is drawn as a band', earlier.length >= 1, JSON.stringify(earlier));
+check('light: the scan travels', JSON.stringify(earlier) !== JSON.stringify(later),
+  'the scan is at the same place at t=0 and t=20s');
+const scanUp = earlier.every((band, i) => !later[i] || later[i][1] <= band[1]);
+check('light: the scan rises rather than falls', scanUp,
+  JSON.stringify({ earlier, later }));
 
-const wrongWay = [];
-for (let i = 0; i < blocksAfter.length; i += 1) {
-  const moved = blocksAfter[i].y - blocksBefore[i].y;
-  if (moved > 0 && blocksAfter[i].y < 1000) {
-    wrongWay.push({ i, from: blocksBefore[i].y, to: blocksAfter[i].y });
-  }
-}
-check('every block rises, or respawns below the frame', wrongWay.length === 0,
-  wrongWay.length + ' blocks moved down inside the frame: ' + JSON.stringify(wrongWay.slice(0, 3)));
-
-check('the field is not static',
-  JSON.stringify(blocksBefore) !== JSON.stringify(blocksAfter),
-  'the blocks did not move between t=0 and t=1.5s');
-
-// ...and nothing wanders off the plate.
-const strayed = blocksAfter.filter(
-  (block) => block.x < -8 || block.x > 1608 || block.y < -40 || block.y > 1060
-);
-check('blocks stay on the plate', strayed.length === 0, JSON.stringify(strayed.slice(0, 3)));
-
-// The surface runs on a timer, not on requestAnimationFrame: zero rAF calls.
+// Still a timer, not a frame loop.
 check('light: animation runs on a timer, not on rAF', light.win.frames === 0,
   light.win.frames + ' rAF calls');
 check('light: a tick is scheduled', light.win.timers.length > 0,
-  JSON.stringify(light.win.timers.length));
-
+  String(light.win.timers.length));
 /* --------------------------- alt-tab: the tick that used to die for good */
 
 // Hiding the document parks the tick; coming back has to restart it. The old code
@@ -520,9 +512,9 @@ if (typeof visibility === 'function') {
     light.win.timers.length > timersBeforeRestore,
     'timers ' + timersBeforeRestore + ' -> ' + light.win.timers.length);
 
-  // ...and the re-armed tick advances the field, draws, and re-arms itself.
-  const blocksBeforeTick = JSON.stringify(light.field.blocks());
+  // ...and the re-armed tick repaints, and re-arms itself.
   light.ctxStub._skys.length = 0;
+  light.ctxStub._linears.length = 0;
   const resumed = light.win.timers[light.win.timers.length - 1];
   const timersBeforeTick = light.win.timers.length;
   if (typeof resumed === 'function') resumed();
@@ -530,9 +522,8 @@ if (typeof visibility === 'function') {
     String(light.ctxStub._skys.length));
   check('the resumed tick re-arms itself', light.win.timers.length > timersBeforeTick,
     'timers ' + timersBeforeTick + ' -> ' + light.win.timers.length);
-  check('the resumed tick advances the field',
-    JSON.stringify(light.field.blocks()) !== blocksBeforeTick,
-    'the field did not move after coming back from hidden');
+  check('the resumed tick draws the scan', light.ctxStub._linears.length >= 1,
+    'no scan band in the resumed frame');
 }
 
 /* --------------------------------------------------------------- setMode */
@@ -554,5 +545,5 @@ if (failures.length) {
 console.log(
   'PASS â€” ' + longLines + ' long strokes, 0 crossing ' + AVOID.length + ' exclusion rects, ' +
   stats.stars + ' stars, ' + stats.edges + ' routes, ' + stats.rings + ' waypoints, ' +
-  'camera navigates / interference rises'
+  'camera navigates / panel scans'
 );

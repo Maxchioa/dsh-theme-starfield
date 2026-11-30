@@ -57,14 +57,14 @@ const BRAND_BLUE = '#4D6BFE';
 const STATIC_LADDER = {
   'neutral-bluish': {
     light: [
-      [0, '#CDCDD9'], // 00:  the lightest plate. Not white — the dataslate has none.
-      [100, '#C2C4D0'],
-      [300, '#B4B7C4'],
-      [400, '#A6AAB7'], // the hull the alias layer calls layer-1
-      [500, '#9CA0AD'], // the rail
-      [700, '#7C7F8E'],
-      [875, '#5E6170'],
-      [1000, '#363B43'], // "black" in the dataslate: slate ink, never #000
+      [0, '#F7F4EB'], // 00:  the lightest plate. Cream, never pure white.
+      [100, '#EDE8DB'],
+      [300, '#E0DACB'],
+      [400, '#D8D2C1'], // the panel the alias layer calls layer-1
+      [500, '#CFC8B6'], // the rail
+      [700, '#A79F8D'],
+      [875, '#6E6C63'],
+      [1000, '#1F2732'], // "black" here is navy engraving, never #000
     ],
     dark: [
       [0, '#E9EDF2'], // 00: ink, i.e. what white means on the star map
@@ -82,14 +82,14 @@ const STATIC_LADDER = {
   },
   neutral: {
     light: [
-      [0, '#EDEDF0'],
-      [100, '#E1E1E6'],
-      [300, '#CDCDD4'],
-      [400, '#C2C2C9'],
-      [500, '#B2B2BA'],
-      [700, '#83838C'],
-      [875, '#5E5E67'],
-      [1000, '#363B43'],
+      [0, '#F8F5EC'],
+      [100, '#EFEADC'],
+      [300, '#E2DCCC'],
+      [400, '#DAD4C2'],
+      [500, '#D1CAB7'],
+      [700, '#A8A08E'],
+      [875, '#6F6D64'],
+      [1000, '#1F2732'],
     ],
     dark: [
       [0, '#EDF1F7'],
@@ -214,80 +214,84 @@ const PALETTE_CSS = `
  * Never white: a pure-white inversion reads as a website, not as hardware.
  * ------------------------------------------------------------------------- */
 :root {
-  --sf-void:        #A6A9B1;
-  --sf-hull-sunken: #9EA2AF;
-  --sf-hull:        #A6AAB7;
-  /* The rail is the dataslate's bezel: a shade below the paper, so the column
-     edge reads as a stamped seam rather than a colour change. */
-  --sf-rail:        #9CA0AD;
-  --sf-hull-raised: #B9BCC8;
-  --sf-hull-high:   #C3C6D0;
-  --sf-raise-hover: #CBCED7;
+  /* =========================================================================
+   * NASA-punk cream. The light slot is a 1970s mission-console panel, not a
+   * darkened web page: warm paper stock, navy ink, orange as the working colour,
+   * brass as the nominal readout, red for faults, and navy plates for the
+   * stencilled headers.
+   *
+   * The palette is the NASA-Punk Observatory's own token set, inverted for a
+   * light ground (their sheet runs #0e141f ground with #e06236 / #d7ab61 /
+   * #c82337 / #2f4c79): the four accents are kept exactly, the ground becomes
+   * the paper and the ink becomes the panel's engraving.
+   * ========================================================================= */
+  --sf-void:        #E8E3D6;
+  --sf-hull-sunken: #DAD4C4;
+  --sf-hull:        #E2DCCD;
+  --sf-rail:        #D3CDBC;
+  --sf-hull-raised: #F2EEE3;
+  --sf-hull-high:   #F7F4EB;
+  --sf-raise-hover: #FBF9F2;
 
-  --sf-bar:         #747879;
-  --sf-bar-ink:     #FFFFFF;
-  --sf-bar-dim:     #5D6162;
-  --sf-bar-dim-ink: #F2F3F4;
+  /* A stencilled navy plate: the mission-console header, printed on the panel. */
+  --sf-bar:         #2F4C79;
+  --sf-bar-ink:     #F4F1E7;
+  --sf-bar-dim:     #26405F;
+  --sf-bar-dim-ink: #E9E4D8;
 
-  --sf-border-1:    rgba(52, 58, 68, 0.14);
-  --sf-border-2:    rgba(52, 58, 68, 0.20);
-  --sf-border-3:    rgba(52, 58, 68, 0.28);
-  --sf-border-4:    rgba(52, 58, 68, 0.40);
-  --sf-line:        rgba(52, 58, 68, 0.26);
-  --sf-line-strong: rgba(52, 58, 68, 0.42);
+  --sf-border-1:    rgba(31, 39, 50, 0.10);
+  --sf-border-2:    rgba(31, 39, 50, 0.16);
+  --sf-border-3:    rgba(31, 39, 50, 0.24);
+  --sf-border-4:    rgba(31, 39, 50, 0.34);
+  --sf-line:        rgba(31, 39, 50, 0.18);
+  --sf-line-strong: rgba(31, 39, 50, 0.30);
 
-  --sf-ink:         #363B43;
-  --sf-ink-2:       #4E5560;
-  --sf-ink-3:       #6E767F;
-  --sf-ink-inverse: #EDEDF1;
+  --sf-ink:         #1F2732;
+  --sf-ink-2:       #4A5563;
+  --sf-ink-3:       #6E7885;
+  --sf-ink-inverse: #F2EEE3;
 
-  --sf-action:        #363B43;
-  --sf-action-hover:  #2B2F36;
-  --sf-action-dimmed: rgba(54, 59, 67, 0.45);
-  --sf-action-ink:    #EFEFF3;
+  /* The action block is the console's orange key: dark engraving on it. */
+  --sf-action:        #E06236;
+  --sf-action-hover:  #C9542C;
+  --sf-action-dimmed: rgba(224, 98, 54, 0.42);
+  --sf-action-ink:    #191D24;
 
-  --sf-route:     #267F91;
-  --sf-route-tint: rgba(38, 127, 145, 0.16);
-  --sf-accent:    #B4681A;
-  --sf-ok:        #4A7A36;
-  --sf-alert:     #A8443C;
+  --sf-route:      #2F4C79;
+  --sf-route-tint: rgba(47, 76, 121, 0.16);
+  --sf-accent:     #E06236;
+  --sf-ok:         #D7AB61;
+  --sf-alert:      #C82337;
 
-  --sf-cell-key:        rgba(52, 58, 68, 0.10);
-  --sf-cell-key-strong: rgba(52, 58, 68, 0.18);
-  --sf-cell-val:        rgba(52, 58, 68, 0.04);
-  --sf-cell-alt:        rgba(255, 255, 255, 0.06);
+  --sf-cell-key:        rgba(31, 39, 50, 0.08);
+  --sf-cell-key-strong: rgba(31, 39, 50, 0.16);
+  --sf-cell-val:        rgba(31, 39, 50, 0.04);
+  --sf-cell-alt:        rgba(255, 255, 255, 0.30);
 
-  --sf-scrim-1:            rgba(24, 28, 36, 0.30);
-  --sf-scrim-2:            rgba(24, 28, 36, 0.16);
-  --sf-scrim-3:            rgba(24, 28, 36, 0.52);
-  --sf-scrim-drop:         rgba(199, 200, 211, 0.72);
-  --sf-scrim-toolbar:      rgba(28, 31, 38, 0.22);
-  --sf-scrim-toolbar-strong: rgba(28, 31, 38, 0.32);
-  --sf-scrim-invisible:    rgba(28, 31, 38, 0.10);
-  --sf-skeleton:           rgba(52, 58, 68, 0.08);
-  --sf-shimmer:            rgba(54, 59, 67, 0.22);
+  --sf-scrim-1:            rgba(20, 26, 35, 0.30);
+  --sf-scrim-2:            rgba(20, 26, 35, 0.16);
+  --sf-scrim-3:            rgba(20, 26, 35, 0.52);
+  --sf-scrim-drop:         rgba(232, 227, 214, 0.75);
+  --sf-scrim-toolbar:      rgba(31, 39, 50, 0.10);
+  --sf-scrim-toolbar-strong: rgba(31, 39, 50, 0.18);
+  --sf-scrim-invisible:    rgba(31, 39, 50, 0.06);
+  --sf-skeleton:           rgba(31, 39, 50, 0.07);
+  --sf-shimmer:            rgba(31, 39, 50, 0.22);
   --sf-switch-thumb:       #FFFFFF;
 
-  --sf-scroll:       #A9ABB8;
-  --sf-scroll-hover: #8E909E;
-  --sf-scroll-2:     #B4B6C1;
-  --sf-scroll-hover-2: #9A9CA9;
+  --sf-scroll:       #B9B3A2;
+  --sf-scroll-hover: #A39D8C;
+  --sf-scroll-2:     #C4BEAD;
+  --sf-scroll-hover-2: #AFA997;
 
-  --sf-star:     #4A5158;
-  --sf-grid:     rgba(52, 58, 68, 0.16);
-  --sf-vignette: rgba(74, 78, 90, 0.26);
-  --sf-paper-1:  #A6A9B1;
-  /* A flat sheet, near enough. The dataslate's paper is matte stock, not a sky:
-     the first cut ran #B1B3C1 here, and across a 1600px window the gradient read
-     as an overcast band with a bright bulge in the middle. Paper-2 now sits ~7
-     values under paper-1, which is enough to suggest a lit surface without
-     becoming scenery. */
-  --sf-paper-2:  #A6A9B1;
+  /* Plotter paper: the technical grid is navy, the marks on it are ink. */
+  --sf-star:     #2F4C79;
+  --sf-grid:     rgba(31, 39, 50, 0.10);
+  --sf-vignette: rgba(60, 52, 36, 0.18);
+  --sf-paper-1:  #E8E3D6;
+  --sf-paper-2:  #E8E3D6;
 }
 
-/* ---------------------------------------------------------------------------
- * DARK — the star map. Near-black deep blue, crisp dots, cyan routes.
- * ------------------------------------------------------------------------- */
 body[data-ds-dark-theme] {
   --sf-void:        #080B10;
   --sf-hull-sunken: #0B0F16;
@@ -355,24 +359,35 @@ body[data-ds-dark-theme] {
   --sf-paper-2:  #070A10;
 }
 
-/* The livery is identity, not state, and does not change between surfaces. */
+/* The livery is identity, not state, and does not change between surfaces —
+   except its fourth bar, which has to contrast with the plate it is printed on:
+   navy on the star map's light plate, chalk on NASA-punk's navy plate. */
 body {
   --sf-livery-1: ${LIVERY[0]};
   --sf-livery-2: ${LIVERY[1]};
   --sf-livery-3: ${LIVERY[2]};
   --sf-livery-4: ${LIVERY[3]};
   --sf-livery-5: ${LIVERY[4]};
+  --sf-flag-4: ${LIVERY[4]};
 
   /* DeepSeek brand blue — deliberately not one of the five livery colours:
      the livery is equipment marking, the whale is the logo. */
   --sf-brand-blue: ${BRAND_BLUE};
 
-  --sf-font-display: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+  /* The NASA-Punk Observatory's own pairing: Jura for display, Roboto Mono for
+     data. Neither is bundled (both are OFL/Apache, but the package ships no font
+     assets), so each stack falls back to the closest thing Windows already has —
+     and gets sharper the day someone installs them. */
+  --sf-font-display: "Jura", Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif;
   --sf-font-ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --sf-font-mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --sf-font-mono: "Roboto Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
   --sf-tracking-label: 0.17em;
   --sf-stretch: 88%;
   --sf-tracking-data: 0.05em;
+}
+
+body[data-ds-dark-theme] {
+  --sf-flag-4: ${LIVERY[3]};
 }
 `;
 

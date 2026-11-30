@@ -173,11 +173,8 @@ function createStarfield(canvas, options) {
     crosshairs: [],
     rings: [],
     pointer: { x: 0, y: 0, tx: 0, ty: 0 },
-    // The dataslate's interference: blocks rising up the plate, plus the
-    // generator they were dealt from and the time they were last advanced to.
-    blocks: [],
-    blockRng: null,
-    blockTime: 0,
+    // Last moment the panel was drawn, so a tick can pass a sensible time on.
+    panelTime: 0,
     raf: 0,
     // Timer id for the dataslate's slow light tick (it deliberately does not use
     // requestAnimationFrame — see ensureLoop).
@@ -512,10 +509,9 @@ function createStarfield(canvas, options) {
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     readColors();
     if (isLight()) {
-      // The interference is dealt per canvas size; blocks carry no history worth
-      // keeping across a resize.
-      buildBlocks();
-      state.blockTime = 0;
+      // The panel is stateless: grid, reticles and scan are all functions of the
+      // canvas and the clock, so a resize only needs a repaint.
+      state.panelTime = 0;
     } else {
       // Directions are normalised, so a resize only changes the projection and the
       // population — the stars stay exactly where they are in the volume.
@@ -532,131 +528,131 @@ function createStarfield(canvas, options) {
   /* ------------------------------------------------------------- the screen */
 
   /**
-   * The dataslate is a flat plate with interference on it.
+   * The dataslate is a NASA-punk console panel.
    *
-   * Two earlier versions dressed this slot as a *material*: grain matched to the
-   * in-game note's fibre, then a lamp that followed the cursor. Both were subtle
-   * past the point of reading, and neither said "screen". This one says it:
-   * **one flat tone** — the bright tone of the note's display — with the only
-   * motion a field of pixel blocks that rises, jitters and flickers as the panel
-   * refreshes, the occasional dark dropout standing in for interference.
+   * Not a photograph of a screen, and not a recoloured star map: a warm paper
+   * panel with an engraved technical grid, machined reticle corners and one slow
+   * scan rising through it. The vocabulary is the NASA-Punk Observatory's — hair
+   * lines, tracked mono labels, orange as the working colour, navy as the cool
+   * structural one — turned onto a light ground.
    *
-   * No stars, no lamp, no gradient: the plate is flat by design, which is what
-   * makes the moving pixels the only thing on it to look at.
+   * The panel itself never moves. The grid is printed, the reticles are cut into
+   * the bezel, and only the scan travels: an instrument being read, not a display
+   * being animated.
    */
+
+  /** Grid spacing in CSS px, and how many minor cells make a major rule. */
+  var GRID_MINOR = 24;
+  var GRID_MAJOR_EVERY = 5;
+
+  /** The scan band: height in px, speed in px/s (upward). */
+  var SCAN_HEIGHT = 150;
+  var SCAN_SPEED = 26;
 
   /**
-   * One interference mark.
+   * The engraved technical grid.
    *
-   * Two kinds, because a screen's noise is not uniform: most marks are single
-   * pixels, but what actually reads as "interference" is the occasional *streak* —
-   * a few pixels wide, one tall, brighter, faster, gone in under a second. Without
-   * them the field is a faint snow that nobody notices.
-   * @param rng - seeded generator.
-   * @param atBottom - respawn below the frame instead of somewhere inside it.
+   * Plotter paper, not decoration: a light rule every 24px, a heavier one every
+   * five cells. It is what gives the panel a scale — every label and plate on it
+   * reads as something printed on a sheet rather than floating on a colour.
    */
-  function makeBlock(rng, atBottom) {
-    var streak = rng() < 0.14;
-    var size = streak ? 1 + Math.floor(rng() * 2) : 1 + Math.floor(rng() * 5);
-    return {
-      x: rng() * state.width,
-      y: atBottom ? state.height + rng() * 60 : rng() * state.height,
-      w: streak ? 8 + Math.floor(rng() * 34) : size,
-      h: size,
-      streak: streak,
-      speed: streak ? 26 + rng() * 34 : 9 + rng() * 28, // px/s, upward
-      sway: streak ? 0 : 0.4 + rng() * 1.6, // sideways jitter, px
-      swayRate: 0.7 + rng() * 1.9,
-      swayPhase: rng() * TAU,
-      alpha: streak ? 0.26 + rng() * 0.26 : 0.12 + rng() * 0.16,
-      flickerRate: streak ? 5 + rng() * 9 : 2 + rng() * 11,
-      flickerPhase: rng() * TAU,
-      // Most interference is a lit mark; a fifth is a dark dropout.
-      tone: rng() < 0.78 ? 'light' : 'dark',
-      life: 0,
-      maxLife: streak ? 0.7 + rng() * 1.6 : 2.5 + rng() * 9,
-    };
-  }
-
-  /** How many marks the canvas calls for. */
-  function blockTarget() {
-    return clamp(Math.round((state.width * state.height) / 2500), 120, 900);
-  }
-
-  /**
-   * Deal the field for the current size. Blocks carry no history worth keeping
-   * across a resize, so this reseeds — it only runs when the canvas changes.
-   */
-  function buildBlocks() {
-    var count = blockTarget();
-    var rng = createRng(opts.seed + 313);
-    state.blocks = [];
-    for (var i = 0; i < count; i += 1) state.blocks.push(makeBlock(rng, false));
-    state.blockRng = rng;
-  }
-
-  /**
-   * Move the field up by `dt` seconds.
-   *
-   * Everything rises: that is the "scroll" half of the effect. Sway and flicker are
-   * evaluated at draw time from each block's phase, so the motion is smooth without
-   * being stored.
-   */
-  function advanceBlocks(dt) {
-    if (!state.blocks.length) buildBlocks();
-    var rng = state.blockRng;
-    var blocks = state.blocks;
-    for (var i = 0; i < blocks.length; i += 1) {
-      var block = blocks[i];
-      block.y -= block.speed * dt;
-      block.life += dt;
-      if (block.y + block.h < -6 || block.life > block.maxLife) {
-        // Respawn below the frame, keeping the column, so the field always reads
-        // as moving up rather than as popping in at random heights.
-        var fresh = makeBlock(rng, true);
-        fresh.x = block.x;
-        blocks[i] = fresh;
-      }
+  function drawGrid() {
+    var w = state.width;
+    var h = state.height;
+    var minor = colors.grid;
+    var major = cssVar('--sf-border-3', 'rgba(31, 39, 50, 0.24)');
+    ctx2d.lineWidth = 1;
+    var i;
+    var cell;
+    for (i = 0, cell = 0; i <= w; i += GRID_MINOR, cell += 1) {
+      ctx2d.strokeStyle = cell % GRID_MAJOR_EVERY === 0 ? major : minor;
+      ctx2d.beginPath();
+      ctx2d.moveTo(i + 0.5, 0);
+      ctx2d.lineTo(i + 0.5, h);
+      ctx2d.stroke();
+    }
+    for (i = 0, cell = 0; i <= h; i += GRID_MINOR, cell += 1) {
+      ctx2d.strokeStyle = cell % GRID_MAJOR_EVERY === 0 ? major : minor;
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, i + 0.5);
+      ctx2d.lineTo(w, i + 0.5);
+      ctx2d.stroke();
     }
   }
 
   /**
-   * Paint the plate and its interference.
-   * @param t - seconds since the field started, for the flicker phase.
+   * Reticle corners: four L-shaped marks cut into the panel, in the working
+   * orange. The reference frames its displays this way; at this scale it is the
+   * one gesture that says "instrument" without a single extra pixel of chrome.
+   */
+  function drawReticles() {
+    var arm = 18;
+    var inset = 16;
+    var w = state.width;
+    var h = state.height;
+    var corners = [
+      [inset, inset, 1, 1],
+      [w - inset, inset, -1, 1],
+      [inset, h - inset, 1, -1],
+      [w - inset, h - inset, -1, -1],
+    ];
+    ctx2d.strokeStyle = colors.accent;
+    ctx2d.lineWidth = 1.5;
+    for (var c = 0; c < corners.length; c += 1) {
+      var x = corners[c][0];
+      var y = corners[c][1];
+      var sx = corners[c][2];
+      var sy = corners[c][3];
+      ctx2d.beginPath();
+      ctx2d.moveTo(x + sx * arm, y);
+      ctx2d.lineTo(x, y);
+      ctx2d.lineTo(x, y + sy * arm);
+      ctx2d.stroke();
+    }
+  }
+
+  /**
+   * One slow scan, rising: a wide band of cool navy that travels up the panel and
+   * wraps. It is the only thing on the surface that moves, and at 26px/s it takes
+   * ~40 seconds to cross — an instrument sampling, not an animation demanding
+   * attention.
+   * @param t - seconds since the field started.
+   */
+  function drawScan(t) {
+    var h = state.height;
+    var span = h + SCAN_HEIGHT;
+    var y = h - ((t * SCAN_SPEED) % span);
+    var band = ctx2d.createLinearGradient(0, y, 0, y + SCAN_HEIGHT);
+    band.addColorStop(0, 'rgba(47, 76, 121, 0)');
+    band.addColorStop(0.55, 'rgba(47, 76, 121, 0.055)');
+    band.addColorStop(1, 'rgba(47, 76, 121, 0)');
+    ctx2d.fillStyle = band;
+    ctx2d.fillRect(0, y, state.width, SCAN_HEIGHT);
+  }
+
+  /**
+   * Paint the panel.
+   * @param t - seconds since the field started, for the scan's position.
    */
   function drawDataslate(t) {
     var w = state.width;
     var h = state.height;
 
+    // 1. the paper
     ctx2d.fillStyle = colors.paper1;
     ctx2d.fillRect(0, 0, w, h);
 
-    // Interference may cross the reading column, but it may not fight the prose:
-    // a mark that lands on text is drawn at a third of its strength. The plate is
-    // behind the transcript everywhere, so "avoid the prose" cannot mean "skip the
-    // column" — that would leave a hole in the noise exactly where the eye is.
-    var blocked = avoidRects();
-    var blocks = state.blocks;
-    for (var i = 0; i < blocks.length; i += 1) {
-      var block = blocks[i];
-      // Two independent oscillations: a positional jitter and a brightness flicker.
-      // Streaks blink harder than pixels, which is what makes them read as a glitch
-      // rather than as a moving dot.
-      var flicker = 0.5 + 0.5 * Math.sin(t * block.flickerRate + block.flickerPhase);
-      var floor = block.streak ? 0.05 : 0.25;
-      var alpha = block.alpha * (floor + (1 - floor) * flicker);
-      if (alpha < 0.004) continue;
-      var x = block.x + Math.sin(t * block.swayRate + block.swayPhase) * block.sway;
-      if (pointBlocked(x, block.y, blocked)) alpha *= 0.35;
-      ctx2d.fillStyle =
-        block.tone === 'light'
-          ? 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')'
-          : 'rgba(18, 22, 30, ' + (alpha * 0.8).toFixed(3) + ')';
-      ctx2d.fillRect(x, block.y, block.w, block.h);
-    }
+    // 2. the engraved grid
+    drawGrid();
 
-    // The screen's edge: one hairline, the same one the map's frame has.
-    ctx2d.strokeStyle = 'rgba(52, 56, 66, 0.34)';
+    // 3. the scan passing over it
+    drawScan(t);
+
+    // 4. the machined corners on top of everything
+    drawReticles();
+
+    // 5. the panel's edge: one hairline, the same one the map's frame has
+    ctx2d.strokeStyle = 'rgba(31, 39, 50, 0.30)';
     ctx2d.lineWidth = 2;
     ctx2d.strokeRect(1, 1, w - 2, h - 2);
   }
@@ -844,12 +840,10 @@ function createStarfield(canvas, options) {
   function lightTick() {
     state.lightTimer = 0;
     if (state.paused || !isLight() || prefersReduced()) return;
-    // The field advances by real time, so a slow tab does not slow the scroll —
-    // it jumps instead, which is what a struggling panel does anyway.
-    var dt = clamp(state.blockTime ? nowSeconds() - state.blockTime : 0.033, 0.001, 0.12);
-    state.blockTime = nowSeconds();
-    advanceBlocks(dt);
-    draw(state.blockTime, false);
+    // The scan is a function of absolute time, so a slow tab simply shows the
+    // band further along — an instrument sampling late, not an animation stalling.
+    state.panelTime = nowSeconds();
+    draw(state.panelTime, false);
     scheduleLight();
   }
 
@@ -867,7 +861,7 @@ function createStarfield(canvas, options) {
     // `paused` and the light tick returns early without rescheduling, so leaving
     // it set here left the slate frozen for good after an alt-tab out and back.
     state.paused = false;
-    state.blockTime = 0;
+    state.panelTime = 0;
     if (isLight()) {
       // No requestAnimationFrame here: the surface is a slow field on a flat
       // plate, and a 60fps loop for it would be a warm GPU for nothing. Any map
@@ -996,13 +990,10 @@ function createStarfield(canvas, options) {
     setMode: function (mode) {
       if (opts.mode === mode) return;
       opts.mode = mode;
-      // Only the active surface is built on resize, so switching to one that has
-      // never run has to deal it here rather than draw an empty canvas.
-      if (isLight()) {
-        if (!state.blocks.length) buildBlocks();
-      } else if (!state.stars.length) {
-        buildStars();
-      }
+      // Only the active surface is built on resize, so switching to the map has
+      // to deal its volume here rather than draw an empty sky. The panel needs
+      // nothing: it has no population.
+      if (!isLight() && !state.stars.length) buildStars();
       this.refresh();
       ensureLoop();
     },
@@ -1024,20 +1015,10 @@ function createStarfield(canvas, options) {
         return { u: star.u, v: star.v, z: star.z };
       });
     },
-    /** The dataslate's interference blocks, for the tests (position and size). */
-    blocks: function () {
-      return state.blocks.map(function (block) {
-        return { x: block.x, y: block.y, size: block.w };
-      });
-    },
     /** Draw one frame at a given time (seconds). Tests use it to step the field. */
     drawAt: function (seconds) {
-      // Advance the interference to that moment first: a held frame has to show
-      // the field at `seconds`, not wherever the last tick left it. The jump is
-      // clamped, so a large gap is a step rather than a teleport.
-      var dt = clamp(seconds - state.blockTime, 0, 1);
-      state.blockTime = seconds;
-      advanceBlocks(dt);
+      // The panel is a pure function of time, so a held frame is just that time.
+      state.panelTime = seconds;
       draw(seconds, true);
     },
     /**

@@ -146,21 +146,20 @@ Facts established while packaging (all verified in the shipped code):
     tuning moved the median star 6px in ten seconds, i.e. nothing. The working
     numbers are ~4px in 1s, ~16px in 5s, near stars ~3× that. Tune the amplitudes
     and frequencies at the top of `cameraAt()` and re-run the tool.
-11. **The light slot is a flat plate with interference, not a recoloured map.**
-    drawDataslate() fills ONE flat tone (--sf-paper-1, taken from the bright part
-    of the note display) and then draws a field of marks that rises up it: single
-    pixels plus brighter, faster, short-lived streaks, each swaying on one sine and
-    flickering on another, respawning below the frame. No gradient, no lamp, no
-    grain, no recess - two earlier versions tried material (grain matched to the
-    reference, then a cursor-following lamp) and were too subtle to read. Marks that
-    land inside a prose rect are drawn at a third strength, so noise never fights
-    text. The plate redraws on a 33 ms timer, **not** rAF (asserted: zero rAF calls
-    in light, a tick scheduled, plate flat, marks rise or respawn below the frame).
-    **Alt-tab:** nsureLoop() must clear paused for the slate path too - a tick
-    that sees paused returns *without re-arming*, so the surface dies for good;
-    that is still guarded by a test. The harness takes ?t=<seconds> for a held
-    frame (**pause() first - the tick repaints every 33 ms**) and
-    ?paper=#hex&paper2=#hex for a tone study.
+11. **The light slot is a NASA-punk console panel, rebuilt from the reference.**
+    [flowersauce/NASA-Punk_Observatory](https://github.com/flowersauce/NASA-Punk_Observatory)
+    supplies its token sheet: orange #e06236, brass #d7ab61, red #c82337, navy
+    #2f4c79, dim #6d7d8c on a #0e141f ground, with Jura and Roboto Mono. The four
+    accents are kept exactly; only the ground (cream #E8E3D6) and the ink (#1F2732)
+    are inverted, because the reference has no light slot of its own. The panel is
+    one flat fill + engraved grid (24px minor, 120px major) + orange reticle
+    corners + a 26px/s rising scan; plates are navy and the action block is orange.
+    The livery flag's fourth bar is the only livery token that changes per slot
+    (chalk on navy, navy on the star map light plate). The panel redraws on a 33ms
+    timer, never rAF, and is stateless: grid/reticles/scan are functions of the
+    canvas and the clock. Tests: plate is a single flat fill with no radial
+    gradients, grid + reticles drawn, the scan rises, zero rAF calls, and a
+    hidden-then-shown window re-arms the tick.
 12. **The reference is a screen, and a screen is defined by what moves on it.**
     Measured against the in-game note: grain matched at 0.7-0.9% (invisible in use),
     a lamp with a 31.8-level falloff (a mood, not an object). What survives is the

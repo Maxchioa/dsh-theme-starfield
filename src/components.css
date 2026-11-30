@@ -176,7 +176,9 @@ kbd {
     var(--sf-livery-1) 0 25%,
     var(--sf-livery-2) 25% 50%,
     var(--sf-livery-3) 50% 75%,
-    var(--sf-livery-4) 75% 100%
+    /* The fourth bar is the one that has to change with the plate: navy on the
+       star map's light plate, chalk on the NASA-punk navy plate. */
+    var(--sf-flag-4) 75% 100%
   );
 }
 
