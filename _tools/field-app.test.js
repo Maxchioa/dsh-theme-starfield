@@ -501,10 +501,25 @@ check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6
 const sizes = [...new Set(planets.map((p) => Math.round(p.r * 10) / 10))];
 check('light: planets differ in size', sizes.length >= 3, JSON.stringify(sizes));
 
-// The orrery is centred on the canvas, not parked in a corner.
-check('light: the orrery is centred',
+// With no frame measured yet, the orrery falls back to the canvas centre.
+check('light: the orrery falls back to the canvas centre',
   wedges.every((w) => Math.abs(w.x - 800) < 1 && Math.abs(w.y - 500) < 1),
   JSON.stringify(wedges.slice(0, 2).map((w) => [w.x, w.y])));
+
+// The pane, not the window: the client hands over the transcript's box, and the
+// instrument centres on that instead. Reported: the orrery looked off-centre
+// because it was centred on the window, whose left third is an opaque sidebar.
+light.field.setFrame({ left: 600, top: 40, width: 720, height: 900 });
+const framedFrame = panelFrame(6);
+const framedWedges = framedFrame.fills.filter((f) => f.r > 100);
+check('light: the orrery centres on the chat pane',
+  framedWedges.every((w) => Math.abs(w.x - 960) < 1 && Math.abs(w.y - 500) < 1),
+  JSON.stringify(framedWedges.slice(0, 2).map((w) => [w.x, w.y])));
+// The sweep runs 12% past the outermost ring, which is the widest thing drawn.
+check('light: the orrery is sized to the pane',
+  framedWedges.every((w) => w.r <= 720 * 0.56 * 1.12 + 1),
+  'sweep radius ' + (framedWedges[0] && framedWedges[0].r) + ' for a 720px pane');
+light.field.setFrame(null);
 
 /* --------------------------------------------------------- the instrument moves */
 

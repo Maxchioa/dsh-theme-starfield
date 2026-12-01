@@ -156,9 +156,16 @@ Facts established while packaging (all verified in the shipped code):
     0.10 - at 0.10/0.24 it competed with 14px text, which is the one thing a
     background may never do) + orange reticle corners + an ORRERY: five dashed
     orbit rings, a 26-slice acquisition sweep with a hairline leading edge rotating
-    once per 14s, and a planet per ring on a 26-96s period. The orrery is centred on
-    the canvas and its rings are dashed at radius/2.6 with a 45% duty (56 coarse
-    dashes read as a chain); planets run 1.9-4.2px, one carrying a ring.
+    once per 14s, and a planet per ring on a 26-96s period. **The orrery is centred
+    on the chat pane, not the window:** the canvas spans the window, so
+    canvas-centre put it ~150px left of the reading column. The client measures the
+    transcript (frameOf: union of the merged prose bands) and calls
+    field.setFrame(); the engine centres on that box's midline and sizes to
+    0.56*width (capped at 0.40*height), falling back to the canvas centre when there
+    is no transcript yet. Reticles stay on the window corners: they are the panel's
+    bezel, the orrery is the instrument on it. Rings are dashed at radius/2.6 with a
+    45% duty (56 coarse dashes read as a chain); planets run 1.9-4.2px, one carrying
+    a ring.
     **Two flicker bugs, both fixed and both tested:** the panel used to skip dashes
     and planets inside prose rects, which toggled dozens of them on every scroll -
     it now ignores the rects entirely and stays continuous at alphas below the text

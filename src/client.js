@@ -97,6 +97,31 @@ function mergeBands(rects) {
 }
 
 /**
+ * The box the transcript occupies: the union of the merged bands.
+ *
+ * This is the chat surface as the user sees it — the canvas spans the whole window,
+ * but the sidebar is opaque and the reading column is what matters, so an
+ * instrument centred on the window looks off-centre on the pane.
+ * @param rects - merged bands in viewport coordinates.
+ * @returns left/top/width/height, or null when there is no transcript yet.
+ */
+function frameOf(rects) {
+  if (!rects || !rects.length) return null;
+  var left = Infinity;
+  var right = -Infinity;
+  var top = Infinity;
+  var bottom = -Infinity;
+  for (var i = 0; i < rects.length; i += 1) {
+    left = Math.min(left, rects[i].left);
+    right = Math.max(right, rects[i].left + rects[i].width);
+    top = Math.min(top, rects[i].top);
+    bottom = Math.max(bottom, rects[i].top + rects[i].height);
+  }
+  if (!(right > left) || !(bottom > top)) return null;
+  return { left: left, top: top, width: right - left, height: bottom - top };
+}
+
+/**
  * The live exclusion set: prose, the composer and the user bubble, in viewport
  * coordinates (the canvas is a fixed full-viewport layer, so they agree).
  * @returns merged rects; empty when the app has no transcript yet.
@@ -267,10 +292,14 @@ function install(ctx) {
       appliedSignature = nextSignature;
       paintDocumentGround();
       controller.setMode(mode);
+      controller.setFrame(frameOf(rects));
       controller.refresh();
     }, 220);
   }
   paintDocumentGround();
+  if (controller && typeof controller.setFrame === 'function') {
+    controller.setFrame(frameOf(proseRects()));
+  }
 
   if (typeof MutationObserver === 'function') {
     var observer = new MutationObserver(scheduleRefresh);

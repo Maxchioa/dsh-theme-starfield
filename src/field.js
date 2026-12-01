@@ -173,6 +173,10 @@ function createStarfield(canvas, options) {
     crosshairs: [],
     rings: [],
     pointer: { x: 0, y: 0, tx: 0, ty: 0 },
+    // The chat surface's box, in CSS px, as the client measures it. The canvas
+    // spans the window, but the pane the user reads is not the window: the
+    // instrument is centred on the pane. Null means it has not been measured.
+    frame: null,
     // Last moment the panel was drawn, so a tick can pass a sensible time on.
     panelTime: 0,
     raf: 0,
@@ -631,11 +635,19 @@ function createStarfield(canvas, options) {
    * labels. The instrument is a *ground*: it is drawn everywhere and never dodges.
    */
   function orreryCentre() {
+    // Horizontally the pane's centre; vertically the window's, because the chat
+    // surface is as tall as the window even when the transcript is short.
+    if (state.frame && state.frame.width > 0) {
+      return { x: state.frame.left + state.frame.width / 2, y: state.height * 0.5 };
+    }
     return { x: state.width * 0.5, y: state.height * 0.5 };
   }
 
-  /** Radius of the outermost ring for this canvas. */
+  /** Radius of the outermost ring: the widest instrument that fits the pane. */
   function orreryRadius() {
+    if (state.frame && state.frame.width > 0) {
+      return Math.min(state.frame.width * 0.56, state.height * 0.4);
+    }
     return Math.min(state.width, state.height) * 0.38;
   }
 
@@ -1137,6 +1149,20 @@ function createStarfield(canvas, options) {
       return state.stars.map(function (star) {
         return { u: star.u, v: star.v, z: star.z };
       });
+    },
+    /**
+     * Tell the field where the chat surface is, in CSS px.
+     *
+     * The canvas covers the window, but the sidebar is opaque and the reading
+     * column is what the user sees: an instrument centred on the window looks
+     * off-centre on the pane. The client measures the column and hands it over.
+     * @param frame - left/top/width/height in CSS px, or null to forget it.
+     */
+    setFrame: function (frame) {
+      var next = frame && frame.width > 0 ? frame : null;
+      var changed = JSON.stringify(state.frame) !== JSON.stringify(next);
+      state.frame = next;
+      if (changed && isLight()) draw(nowSeconds(), true);
     },
     /** Draw one frame at a given time (seconds). Tests use it to step the field. */
     drawAt: function (seconds) {

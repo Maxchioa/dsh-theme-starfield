@@ -468,7 +468,17 @@ owSeconds(). Both
 causes are covered by tests that fail on the old code: a scroll refresh must draw
 the same amount as before, at the same moment.
 
-**Centred, and finely dashed.** The orrery sits at the canvas centre, radius 0.38 of
+**The pane, not the window.** The canvas spans the whole window, but the sidebar is
+opaque: an instrument centred on the window sits roughly 150px left of the pane the
+user is actually reading, which reads as a mistake because it is one. The client
+measures the transcript — the union of the merged prose bands, rameOf() — and
+hands it to the engine (setFrame()), which centres the orrery on that box's
+midline and sizes it to the box's width (0.56·width, capped at 0.40·height). No
+frame yet means no transcript, and the orrery falls back to the canvas centre. The
+*reticles* stay on the window's corners: they are the bezel marks of the panel,
+which is the window, while the orrery is the instrument on the panel.
+
+**Finely dashed.** The orrery sits on the pane's midline at radius 0.38 of
 the short side, rings from 0.34 to 1.0 of that. Each ring is dashed at
 
 adius / 2.6 dashes with a 45% duty — a uniform pitch whatever the radius, instead
