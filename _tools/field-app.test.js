@@ -501,7 +501,9 @@ check('light: reticle corners are cut into the panel', corners.length >= 8,
 
 // Orbit dashes: fine chords. Dense enough to read as a plotted orbit rather than a
 // chain, and never so long that a dash draws the eye.
-const chordLengths = frame0.strokes
+// Straight strokes only: an arc (the ringed planet) is flattened into chords too, and
+// its segments are short enough to be mistaken for orbit dashes.
+const chordLengths = frame0.strokes.filter((s) => s.kind === 'line')
   .map((s) => Math.hypot(s.points[1].x - s.points[0].x, s.points[1].y - s.points[0].y))
   .filter((length) => length > 0.2 && length < 12);
 const dashes = chordLengths;
@@ -509,6 +511,15 @@ check('light: the orrery dashes its orbits finely', dashes.length >= 400,
   dashes.length + ' dashes');
 check('light: dashes stay short', dashes.every((length) => length < 12),
   'longest dash ' + Math.max(...dashes).toFixed(1) + 'px');
+
+// The rhythm is specified in pixels, so a dash is the same length on the outer ring
+// as on the inner one. Counting dashes from the radius instead keeps the *angles*
+// even, which makes each dash longer the further out it is - the reported bug.
+const dashSpread = Math.max(...dashes) / Math.min(...dashes);
+check('light: dashes are the same length on every ring',
+  dashSpread < 1.3 && Math.min(...dashes) > 4,
+  'dash lengths ' + Math.min(...dashes).toFixed(1) + '-' + Math.max(...dashes).toFixed(1) +
+    'px, spread ' + dashSpread.toFixed(2) + 'x');
 
 // The sweep is a fan of large arcs; the planets are small filled dots. Both exist,
 // and the planets are few — this is an instrument, not a star field.

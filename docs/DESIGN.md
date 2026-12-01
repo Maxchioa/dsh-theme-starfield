@@ -504,13 +504,16 @@ esize plus a
 ResizeObserver on the transcript (#root) and ody, because collapsing the
 sidebar moves the pane without resizing the window at all.
 
-**Finely dashed.** The orrery sits on the pane's midline at radius 0.38 of
-the short side, rings from 0.34 to 1.0 of that. Each ring is dashed at
+**Finely dashed, at one pitch.** The orrery sits on the pane's midline at radius
+0.38 of the short side, rings from 0.34 to 1.0 of that. Every ring is dashed at a
+fixed **5px dash and 5px gap**, whatever its radius.
 
-adius / 2.6 dashes with a 45% duty — a uniform pitch whatever the radius, instead
-of the first version\'s 56 coarse dashes per ring, which read as a chain. All five
-rings share one weight (navy at 0.12): at 0.035 only the outer ring read at all and
-the instrument looked like a single arc.
+The first version counted dashes from the radius (`radius / 2.6`), which keeps the
+*angles* even and therefore makes each dash longer the further out it is: the outer
+rings visibly coarsened, and an 80-dash floor made the inner ones the odd ones out.
+A pixel rhythm is what the reference reads as — the same dotted line at every radius.
+All five rings share one weight (navy at 0.12): at 0.035 only the outer ring read at
+all and the instrument looked like a single arc.
 
 **The centre is a star, on a fixed centre.** The rings and the sweep are drawn
 around a brass disc with a hot core and a warm halo (`--sf-glow`, the reference's

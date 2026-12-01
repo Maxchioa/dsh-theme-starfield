@@ -564,6 +564,10 @@ function createStarfield(canvas, options) {
   var GRID_MINOR = 32;
   var GRID_MAJOR_EVERY = 4;
 
+  /** Orbit dash rhythm in CSS px: the same dash and gap on every ring. */
+  var DASH_PX = 5;
+  var DASH_GAP_PX = 5;
+
   /** The orrery: ring count, sweep period and spread, planet periods. */
   var ORBIT_COUNT = 5;
   var SWEEP_PERIOD = 14; // seconds per revolution
@@ -720,7 +724,11 @@ function createStarfield(canvas, options) {
   function drawOrbits(centre) {
     for (var ring = 0; ring < ORBIT_COUNT; ring += 1) {
       var radius = orbitRadius(ring);
-      var dashes = Math.max(80, Math.round(radius / 2.6));
+      // A fixed pixel rhythm, not a fixed angular one: counting dashes from the
+      // radius keeps the *angles* even, which makes each dash longer the further out
+      // it is. The reference's rings read as the same dotted line at every radius.
+      var dashes = Math.max(16, Math.round((TAU * radius) / (DASH_PX + DASH_GAP_PX)));
+      var duty = DASH_PX / (DASH_PX + DASH_GAP_PX);
       // All rings at one weight: at 0.035 only the outermost read at all, which
       // made the instrument look like a single arc. Fine dashes carry lightness
       // better than a low alpha does.
@@ -728,7 +736,7 @@ function createStarfield(canvas, options) {
       ctx2d.lineWidth = 1;
       for (var step = 0; step < dashes; step += 1) {
         var a0 = (step / dashes) * TAU;
-        var a1 = a0 + (TAU / dashes) * 0.45;
+        var a1 = a0 + (TAU / dashes) * duty;
         ctx2d.beginPath();
         ctx2d.moveTo(centre.x + Math.cos(a0) * radius, centre.y + Math.sin(a0) * radius);
         ctx2d.lineTo(centre.x + Math.cos(a1) * radius, centre.y + Math.sin(a1) * radius);

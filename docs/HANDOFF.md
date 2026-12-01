@@ -178,7 +178,9 @@ Facts established while packaging (all verified in the shipped code):
     refreshes on window resize and on a ResizeObserver over #root + body (collapsing
     the sidebar moves the pane with no resize event at all). Reticles stay on the
     window corners: they are the panel's bezel, the orrery is the instrument on it.
-    Rings are dashed at radius/2.6 with a 45 percent duty; planets run 1.9-4.2px,
+    Rings are dashed at a fixed 5px pitch (5px dash, 5px gap, whatever the radius -
+    counting dashes from the radius keeps the angles even and coarsens the outer rings);
+    planets run 1.9-4.2px,
     one carrying a ring. **There is a star at the centre** (brass disc, hot core,
     warm halo from --sf-glow = #FFF5CC, the reference's --sun-glow), and its position
     sits on a FIXED centre: the pane midline horizontally, mid-height vertically. An
