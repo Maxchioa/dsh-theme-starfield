@@ -180,9 +180,8 @@ function createStarfield(canvas, options) {
     // Last moment the panel was drawn, so a tick can pass a sensible time on.
     panelTime: 0,
     raf: 0,
-    // Timer id for the dataslate's slow light tick (it deliberately does not use
-    // requestAnimationFrame — see ensureLoop).
-    lightTimer: 0,
+    // The panel's pending requestAnimationFrame id (it no longer uses a timer).
+    panelFrame: 0,
     lastTime: 0,
     started: false,
     paused: false,
@@ -595,7 +594,7 @@ function createStarfield(canvas, options) {
    * instead of straddling two.
    * @param centre - the orrery centre in CSS px; becomes the grid's origin.
    */
-  function drawGrid(centre) {
+  function drawGrid(ctx, centre) {
     var w = state.width;
     var h = state.height;
     var step = GRID_MINOR;
@@ -604,29 +603,29 @@ function createStarfield(canvas, options) {
     var axis = 'rgba(31, 39, 50, 0.17)';
     var originX = Math.round(centre.x);
     var originY = Math.round(centre.y);
-    ctx2d.lineWidth = 1;
+    ctx.lineWidth = 1;
 
     var k;
     var kMin = Math.floor((0 - originX) / step);
     var kMax = Math.ceil((w - originX) / step);
     for (k = kMin; k <= kMax; k += 1) {
       var x = originX + k * step + 0.5;
-      ctx2d.strokeStyle = k === 0 ? axis : k % GRID_MAJOR_EVERY === 0 ? major : minor;
-      ctx2d.beginPath();
-      ctx2d.moveTo(x, 0);
-      ctx2d.lineTo(x, h);
-      ctx2d.stroke();
+      ctx.strokeStyle = k === 0 ? axis : k % GRID_MAJOR_EVERY === 0 ? major : minor;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
     }
 
     kMin = Math.floor((0 - originY) / step);
     kMax = Math.ceil((h - originY) / step);
     for (k = kMin; k <= kMax; k += 1) {
       var y = originY + k * step + 0.5;
-      ctx2d.strokeStyle = k === 0 ? axis : k % GRID_MAJOR_EVERY === 0 ? major : minor;
-      ctx2d.beginPath();
-      ctx2d.moveTo(0, y);
-      ctx2d.lineTo(w, y);
-      ctx2d.stroke();
+      ctx.strokeStyle = k === 0 ? axis : k % GRID_MAJOR_EVERY === 0 ? major : minor;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
     }
   }
 
@@ -635,7 +634,7 @@ function createStarfield(canvas, options) {
    * orange. The reference frames its displays this way; at this scale it is the
    * one gesture that says "instrument" without a single extra pixel of chrome.
    */
-  function drawReticles() {
+  function drawReticles(ctx) {
     var arm = 18;
     var inset = 16;
     var w = state.width;
@@ -646,18 +645,18 @@ function createStarfield(canvas, options) {
       [inset, h - inset, 1, -1],
       [w - inset, h - inset, -1, -1],
     ];
-    ctx2d.strokeStyle = colors.accent;
-    ctx2d.lineWidth = 1.5;
+    ctx.strokeStyle = colors.accent;
+    ctx.lineWidth = 1.5;
     for (var c = 0; c < corners.length; c += 1) {
       var x = corners[c][0];
       var y = corners[c][1];
       var sx = corners[c][2];
       var sy = corners[c][3];
-      ctx2d.beginPath();
-      ctx2d.moveTo(x + sx * arm, y);
-      ctx2d.lineTo(x, y);
-      ctx2d.lineTo(x, y + sy * arm);
-      ctx2d.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x + sx * arm, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + sy * arm);
+      ctx.stroke();
     }
   }
 
@@ -710,11 +709,9 @@ function createStarfield(canvas, options) {
   /**
    * The orbits: finely dashed rings.
    *
-   * Drawn dash by dash — not with `setLineDash` — because the dash length has to
-   * scale with each ring's circumference to keep the rhythm even. The first
-   * version used 56 coarse dashes per ring, which read as a chain rather than as a
-   * plotted orbit; the count now follows the radius, so every ring is dashed at
-   * roughly the same pitch whatever its size.
+   * One dashed arc per ring. `setLineDash` measures the dash along the path, so the
+   * rhythm is the same 5px on every ring whatever its radius, and a frame issues five
+   * strokes instead of the several hundred that stroking each dash cost.
    *
    * They are *not* tested against the prose rects. They were, and the result was
    * that every scroll toggled a few dozen dashes on and off — the rects move with
@@ -722,27 +719,20 @@ function createStarfield(canvas, options) {
    * the rings run behind the text at an alpha far below the text's weight.
    */
   function drawOrbits(centre) {
+    // One dashed arc per ring: `setLineDash` measures the dash along the path, so the
+    // pitch is exactly the same 5px on every ring whatever its radius. Stroking each
+    // dash as its own line cost ~800 draw calls a frame, which is what made a higher
+    // frame rate expensive.
+    var dashed = typeof ctx2d.setLineDash === 'function';
+    if (dashed) ctx2d.setLineDash([DASH_PX, DASH_GAP_PX]);
+    ctx2d.lineWidth = 1;
+    ctx2d.strokeStyle = 'rgba(47, 76, 121, 0.12)';
     for (var ring = 0; ring < ORBIT_COUNT; ring += 1) {
-      var radius = orbitRadius(ring);
-      // A fixed pixel rhythm, not a fixed angular one: counting dashes from the
-      // radius keeps the *angles* even, which makes each dash longer the further out
-      // it is. The reference's rings read as the same dotted line at every radius.
-      var dashes = Math.max(16, Math.round((TAU * radius) / (DASH_PX + DASH_GAP_PX)));
-      var duty = DASH_PX / (DASH_PX + DASH_GAP_PX);
-      // All rings at one weight: at 0.035 only the outermost read at all, which
-      // made the instrument look like a single arc. Fine dashes carry lightness
-      // better than a low alpha does.
-      ctx2d.strokeStyle = 'rgba(47, 76, 121, 0.12)';
-      ctx2d.lineWidth = 1;
-      for (var step = 0; step < dashes; step += 1) {
-        var a0 = (step / dashes) * TAU;
-        var a1 = a0 + (TAU / dashes) * duty;
-        ctx2d.beginPath();
-        ctx2d.moveTo(centre.x + Math.cos(a0) * radius, centre.y + Math.sin(a0) * radius);
-        ctx2d.lineTo(centre.x + Math.cos(a1) * radius, centre.y + Math.sin(a1) * radius);
-        ctx2d.stroke();
-      }
+      ctx2d.beginPath();
+      ctx2d.arc(centre.x, centre.y, orbitRadius(ring), 0, TAU);
+      ctx2d.stroke();
     }
+    if (dashed) ctx2d.setLineDash([]);
   }
 
   /**
@@ -859,7 +849,7 @@ function createStarfield(canvas, options) {
 
     // 2. the engraved grid, phased from the instrument's centre
     var centre = orreryCentre();
-    drawGrid(centre);
+    drawGrid(ctx2d, centre);
 
     // 3. the instrument
     drawSweep(t, centre);
@@ -867,8 +857,8 @@ function createStarfield(canvas, options) {
     drawStar(centre);
     drawPlanets(t, centre);
 
-    // 4. the machined corners on top of everything
-    drawReticles();
+    // 4. the machined corners on top of everything (not cached: they sit above)
+    drawReticles(ctx2d);
 
     // 5. the panel's edge: one hairline, the same one the map's frame has
     ctx2d.strokeStyle = 'rgba(31, 39, 50, 0.30)';
@@ -1041,13 +1031,19 @@ function createStarfield(canvas, options) {
    * everything, as before.
    */
   /**
-   * The interference field ticks at ~30fps.
+   * The panel runs on `requestAnimationFrame`.
    *
-   * The blocks are small and their flicker is fast enough that a 12fps slate
-   * stepped visibly; 30fps is cheap for a few dozen `fillRect`s and does not need
-   * `requestAnimationFrame`, which the map owns.
+   * It ran on a 33ms timer, which capped it at 30fps: the planets move ~1px per frame
+   * at that rate and the sweep steps. A 16ms timer would not fix it - timers are not
+   * aligned to the display, so the result is judder, not smoothness. The frame clock
+   * is the right one, and it stops on its own when the window is occluded.
+   *
+   * A frame is one plate fill, ~120 grid rules, five dashed arcs, the sweep, the star
+   * and up to six planets - cheap enough that 60fps is not a special case. (A cached
+   * static layer was tried and dropped: the grid was never the cost, the ~800 per-dash
+   * strokes were, and those are now five `setLineDash` arcs.)
    */
-  var LIGHT_TICK_MS = 33;
+
 
   function nowSeconds() {
     if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
@@ -1056,19 +1052,19 @@ function createStarfield(canvas, options) {
     return Date.now() / 1000;
   }
 
-  function lightTick() {
-    state.lightTimer = 0;
+  function panelTick(now) {
+    state.panelFrame = 0;
     if (state.paused || !isLight() || prefersReduced()) return;
-    // The scan is a function of absolute time, so a slow tab simply shows the
-    // band further along — an instrument sampling late, not an animation stalling.
-    state.panelTime = nowSeconds();
+    // The instrument reads absolute time, so a dropped frame shows the panel further
+    // along rather than slowing it down.
+    state.panelTime = now / 1000;
     draw(state.panelTime, false);
-    scheduleLight();
+    schedulePanel();
   }
 
-  function scheduleLight() {
-    if (state.lightTimer) return;
-    state.lightTimer = window.setTimeout(lightTick, LIGHT_TICK_MS);
+  function schedulePanel() {
+    if (state.panelFrame) return;
+    state.panelFrame = window.requestAnimationFrame(panelTick);
   }
 
   function ensureLoop() {
@@ -1082,27 +1078,26 @@ function createStarfield(canvas, options) {
     state.paused = false;
     state.panelTime = 0;
     if (isLight()) {
-      // No requestAnimationFrame here: the surface is a slow field on a flat
-      // plate, and a 60fps loop for it would be a warm GPU for nothing. Any map
-      // loop still running is retired first.
+      // The map owns a loop of its own; the panel uses a separate frame slot so the
+      // two never cancel each other. Any map loop still running is retired first.
       if (state.raf) {
         window.cancelAnimationFrame(state.raf);
         state.raf = 0;
       }
-      if (!state.lightTimer) {
+      if (!state.panelFrame) {
         draw(nowSeconds(), false);
-        scheduleLight();
+        schedulePanel();
       }
       return;
     }
-    stopLightTick();
+    stopPanel();
     state.lastTime = 0;
     if (!state.raf) state.raf = window.requestAnimationFrame(step);
   }
 
-  function stopLightTick() {
-    if (state.lightTimer) window.clearTimeout(state.lightTimer);
-    state.lightTimer = 0;
+  function stopPanel() {
+    if (state.panelFrame) window.cancelAnimationFrame(state.panelFrame);
+    state.panelFrame = 0;
   }
 
   function step(now) {
@@ -1131,7 +1126,7 @@ function createStarfield(canvas, options) {
   function stop() {
     if (state.raf) window.cancelAnimationFrame(state.raf);
     state.raf = 0;
-    stopLightTick();
+    stopPanel();
     state.started = false;
   }
 
@@ -1278,7 +1273,7 @@ function createStarfield(canvas, options) {
      */
     pause: function () {
       state.paused = true;
-      stopLightTick();
+      stopPanel();
       if (state.raf) {
         window.cancelAnimationFrame(state.raf);
         state.raf = 0;

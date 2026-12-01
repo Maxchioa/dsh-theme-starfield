@@ -27,6 +27,8 @@ function makeContext() {
   const skys = [];
   const radials = [];
   const linears = [];
+  const blits = [];
+  const dashPatterns = [];
   let path = [];
   let cursor = null;
 
@@ -68,6 +70,8 @@ function makeContext() {
       skys.push({ x, y, w, h, style: this.fillStyle });
     },
     strokeRect() {},
+    drawImage() { blits.push(1); },
+    setLineDash(pattern) { dashPatterns.push((pattern || []).slice()); },
     beginPath() {
       path = [];
       cursor = null;
@@ -109,6 +113,8 @@ function makeContext() {
     _skys: skys,
     _radials: radials,
     _linears: linears,
+    _blits: blits,
+    _dashes: dashPatterns,
   };
   return ctx;
 }
@@ -148,12 +154,22 @@ function makeWindow() {
     devicePixelRatio: 1,
     // Counted, so a test can prove which surface holds which kind of loop.
     frames: 0,
+    frameCallbacks: [],
+    frameClock: 0,
     timers: [],
-    requestAnimationFrame: () => {
+    requestAnimationFrame: (fn) => {
       win.frames += 1;
-      return 1;
+      win.frameCallbacks.push(fn);
+      return win.frames;
     },
     cancelAnimationFrame() {},
+    // Runs the most recently requested frame, once. The panel re-arms itself, so
+    // running everything would loop forever.
+    stepFrame() {
+      const fn = win.frameCallbacks.pop();
+      if (typeof fn === 'function') fn(win.frameClock || 0);
+      return typeof fn === 'function';
+    },
 
     setTimeout: (fn) => {
       // Kept in order, so a test can see *that* a light tick was scheduled without
@@ -435,8 +451,8 @@ check('light: the panel is painted', light && light.ctxStub._skys.length >= 1);
 // The panel is a chart, not a star field: the only curve stroked is the ringed
 // planet's ring, and it is tiny.
 const curves = light.ctxStub._strokes.filter((s) => s.kind !== 'line');
-check('light: the only stroked curve is the ringed planet',
-  curves.length <= 1 && curves.every((s) => s.r < 20),
+check('light: the curves are the five orbits and the ringed planet',
+  curves.length === 6 && curves.filter((s) => s.r > 100).length === 5,
   curves.length + ' curved strokes');
 
 // The plate is flat: one full-canvas fill in the paper colour. Asserted below,
@@ -499,27 +515,16 @@ const corners = frame0.strokes.filter((s) => {
 check('light: reticle corners are cut into the panel', corners.length >= 8,
   corners.length + ' corner segments');
 
-// Orbit dashes: fine chords. Dense enough to read as a plotted orbit rather than a
-// chain, and never so long that a dash draws the eye.
-// Straight strokes only: an arc (the ringed planet) is flattened into chords too, and
-// its segments are short enough to be mistaken for orbit dashes.
-const chordLengths = frame0.strokes.filter((s) => s.kind === 'line')
-  .map((s) => Math.hypot(s.points[1].x - s.points[0].x, s.points[1].y - s.points[0].y))
-  .filter((length) => length > 0.2 && length < 12);
-const dashes = chordLengths;
-check('light: the orrery dashes its orbits finely', dashes.length >= 400,
-  dashes.length + ' dashes');
-check('light: dashes stay short', dashes.every((length) => length < 12),
-  'longest dash ' + Math.max(...dashes).toFixed(1) + 'px');
-
-// The rhythm is specified in pixels, so a dash is the same length on the outer ring
-// as on the inner one. Counting dashes from the radius instead keeps the *angles*
-// even, which makes each dash longer the further out it is - the reported bug.
-const dashSpread = Math.max(...dashes) / Math.min(...dashes);
-check('light: dashes are the same length on every ring',
-  dashSpread < 1.3 && Math.min(...dashes) > 4,
-  'dash lengths ' + Math.min(...dashes).toFixed(1) + '-' + Math.max(...dashes).toFixed(1) +
-    'px, spread ' + dashSpread.toFixed(2) + 'x');
+// The orbits are five dashed arcs. The pitch is the dash *pattern*, not a count:
+// canvas measures it along the path, so it is identical on every ring whatever its
+// radius - which is what the per-dash loop used to emulate with trigonometry, at ~800
+// draw calls a frame.
+const ringArcs = frame0.strokes.filter((s) => s.kind === 'arc' && s.r > 100);
+check('light: the orbits are stroked as five dashed arcs', ringArcs.length === 5,
+  String(ringArcs.length));
+check('light: every orbit is dashed at 5px on, 5px off',
+  light.ctxStub._dashes.some((p) => p.length === 2 && p[0] === 5 && p[1] === 5),
+  JSON.stringify(light.ctxStub._dashes));
 
 // The sweep is a fan of large arcs; the planets are small filled dots. Both exist,
 // and the planets are few — this is an instrument, not a star field.
@@ -612,10 +617,12 @@ check('light: the planets travel', movedPlanets.length >= 1,
   movedPlanets.length + ' planets moved over 20s');
 
 // Still a timer, not a frame loop.
-check('light: animation runs on a timer, not on rAF', light.win.frames === 0,
-  light.win.frames + ' rAF calls');
-check('light: a tick is scheduled', light.win.timers.length > 0,
-  String(light.win.timers.length));
+// The panel runs on the frame clock: a timer is not aligned to the display, so 16ms
+// would judder rather than smooth out, and 33ms was the cap being complained about.
+check('light: the panel asks for animation frames', light.win.frames > 0,
+  light.win.frames + ' rAF requests');
+check('light: a frame is pending', light.win.frameCallbacks.length > 0,
+  String(light.win.frameCallbacks.length));
 
 /* ------------------------------------- scrolling must not touch the instrument */
 
@@ -660,27 +667,27 @@ if (typeof visibility === 'function') {
 
   // The pending tick fires while hidden: it must die (paused), which is what
   // leaves nothing armed. This is the state the restore has to recover from.
-  const dyingTick = light.win.timers.pop();
-  check('a tick was armed before hiding', typeof dyingTick === 'function');
-  if (typeof dyingTick === 'function') dyingTick();
+  const armed = light.win.frameCallbacks.length > 0;
+  check('a frame was armed before hiding', armed);
+  light.win.stepFrame();
 
   light.doc.hidden = false;
-  const timersBeforeRestore = light.win.timers.length;
+  const framesBeforeRestore = light.win.frameCallbacks.length;
   visibility();
-  check('showing the window re-arms the tick',
-    light.win.timers.length > timersBeforeRestore,
-    'timers ' + timersBeforeRestore + ' -> ' + light.win.timers.length);
+  check('showing the window re-arms the frame',
+    light.win.frameCallbacks.length > framesBeforeRestore,
+    'frames ' + framesBeforeRestore + ' -> ' + light.win.frameCallbacks.length);
 
   // ...and the re-armed tick repaints, and re-arms itself.
   light.ctxStub._skys.length = 0;
   light.ctxStub._linears.length = 0;
-  const resumed = light.win.timers[light.win.timers.length - 1];
-  const timersBeforeTick = light.win.timers.length;
-  if (typeof resumed === 'function') resumed();
+  const framesBeforeTick = light.win.frameCallbacks.length;
+  light.win.stepFrame();
   check('the resumed tick draws a frame', light.ctxStub._skys.length > 0,
     String(light.ctxStub._skys.length));
-  check('the resumed tick re-arms itself', light.win.timers.length > timersBeforeTick,
-    'timers ' + timersBeforeTick + ' -> ' + light.win.timers.length);
+  check('the resumed frame re-arms itself',
+    light.win.frameCallbacks.length >= framesBeforeTick,
+    'frames ' + framesBeforeTick + ' -> ' + light.win.frameCallbacks.length);
   check('the resumed tick draws the instrument', light.ctxStub._fills.length >= 1,
     'no sweep or planet in the resumed frame');
 }

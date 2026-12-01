@@ -197,11 +197,16 @@ Facts established while packaging (all verified in the shipped code):
     weight; and refresh() repainted at t=0, rewinding the sweep on every scroll - it
     now repaints at nowSeconds(). Plates are navy and the action block is orange.
     The livery flag's fourth bar is the only livery token that changes per slot
-    (chalk on navy, navy on the star map light plate). The panel redraws on a 33ms
-    timer, never rAF, and is stateless: grid/reticles/scan are functions of the
-    canvas and the clock. Tests: plate is a single flat fill with no radial
-    gradients, grid + reticles drawn, the scan rises, zero rAF calls, and a
-    hidden-then-shown window re-arms the tick.
+    (chalk on navy, navy on the star map light plate). The panel runs on
+    **requestAnimationFrame** - it ran on a 33ms timer, which capped it at 30fps and
+    stepped visibly (the planets move ~1px a frame at that rate); a 16ms timer would
+    have juddered instead, since timers are not aligned to the display. What made 60fps
+    affordable was not a cache but the dash: the orbits are five `setLineDash([5, 5])`
+    arcs rather than ~800 per-dash strokes (a cached static layer was tried and
+    dropped - the grid was never the cost). The panel is stateless:
+    grid/orbits/sweep are functions of the canvas and the clock. Tests: the plate is a
+    single flat fill, grid + reticles drawn, five dashed arcs at a 5/5 pattern, a frame
+    is requested, and a hidden-then-shown window re-arms the frame.
 12. **The reference is a screen, and a screen is defined by what moves on it.**
     Measured against the in-game note: grain matched at 0.7-0.9% (invisible in use),
     a lamp with a 31.8-level falloff (a mood, not an object). What survives is the
