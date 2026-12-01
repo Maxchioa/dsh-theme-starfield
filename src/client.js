@@ -249,6 +249,11 @@ function install(ctx) {
     seed: (Date.now() & 0x7fffffff) >>> 0,
     mode: currentMode(),
     avoid: proseRects,
+    // The engine re-reads this whenever it resizes, so a window resize cannot
+    // leave the instrument centred on the previous layout.
+    frame: function () {
+      return frameOf(proseRects());
+    },
   });
   if (controller) {
     if (window.__dshThemeStarfield) window.__dshThemeStarfield.field = controller;
@@ -318,6 +323,25 @@ function install(ctx) {
   disposers.push(function () {
     window.removeEventListener('scroll', scheduleRefresh, { capture: true });
   });
+
+  // A resize moves the pane as well as the canvas. The engine re-takes the frame
+  // on its own resize, and this keeps the mode/exclusion refresh in step.
+  window.addEventListener('resize', scheduleRefresh, { passive: true });
+  disposers.push(function () {
+    window.removeEventListener('resize', scheduleRefresh);
+  });
+
+  // Collapsing the sidebar moves the pane without resizing the window, so the
+  // transcript's own box is watched too.
+  if (typeof ResizeObserver === 'function') {
+    var layoutObserver = new ResizeObserver(scheduleRefresh);
+    var layoutRoot = doc.getElementById('root');
+    if (layoutRoot) layoutObserver.observe(layoutRoot);
+    layoutObserver.observe(body);
+    disposers.push(function () {
+      layoutObserver.disconnect();
+    });
+  }
 
   // The theme's own switch in Settings also changes the body attribute through
   // the presenter, which the observer above already covers; this is the belt to

@@ -516,6 +516,13 @@ function createStarfield(canvas, options) {
     canvas.height = Math.round(height * dpr);
     ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
     readColors();
+    // A resize moves the transcript too, and the frame the panel is centred on is
+    // a measurement of the DOM: re-take it here or the instrument keeps the
+    // midline of the layout it was last told about.
+    if (typeof opts.frame === 'function') {
+      var measured = opts.frame();
+      state.frame = measured && measured.width > 0 ? measured : null;
+    }
     if (isLight()) {
       // The panel is stateless: grid, reticles and scan are all functions of the
       // canvas and the clock, so a resize only needs a repaint.

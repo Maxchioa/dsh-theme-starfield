@@ -148,10 +148,29 @@ const windowStub = {
     return 1;
   },
   clearInterval() {},
-  addEventListener() {},
+  addEventListener(type, fn) {
+    windowListeners.push(type);
+    void fn;
+  },
   removeEventListener() {},
   matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
 };
+const windowListeners = [];
+
+const layoutObservers = [];
+class ResizeObserver {
+  constructor(callback) {
+    this.callback = callback;
+    this.observed = [];
+    layoutObservers.push(this);
+  }
+  observe(target) {
+    this.observed.push(target);
+  }
+  disconnect() {
+    this.disconnected = true;
+  }
+}
 
 const observers = [];
 class MutationObserver {
@@ -171,6 +190,7 @@ class MutationObserver {
 global.window = windowStub;
 global.document = document;
 global.MutationObserver = MutationObserver;
+global.ResizeObserver = ResizeObserver;
 global.performance = { now: () => 250 };
 global.getComputedStyle = () => ({
   getPropertyValue: (name) => (name === '--sf-paper-1' ? '#0A0E15' : '#EAEEF4'),
@@ -240,6 +260,15 @@ ok('every value is a { light, dark } pair',
 
 const canvas = body.children.find((child) => child.id === 'sf-field');
 ok('the field canvas is mounted on <body>', !!canvas);
+
+// The panel is centred on the chat pane, and the pane moves when the window or the
+// layout changes: both have to reach the field, or the instrument keeps the midline
+// of the layout it was last told about.
+ok('the client refreshes on window resize',
+  windowListeners.includes('resize'), JSON.stringify(windowListeners));
+ok('the client watches the transcript\'s own box',
+  layoutObservers.length === 1 && layoutObservers[0].observed.length >= 1,
+  layoutObservers.length + ' layout observers');
 ok('the canvas is decorative', canvas && canvas.attributes['aria-hidden'] === 'true');
 
 const allObservations = observers.flatMap((o) => o.observations);

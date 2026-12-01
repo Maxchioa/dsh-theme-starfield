@@ -478,6 +478,15 @@ frame yet means no transcript, and the orrery falls back to the canvas centre. T
 *reticles* stay on the window's corners: they are the bezel marks of the panel,
 which is the window, while the orrery is the instrument on the panel.
 
+**The measurement is re-taken whenever the pane moves.** It was measured once and
+kept, so after a window resize the engine knew the new canvas but still the old
+midline — the orrery drifted off centre, which is the bug this paragraph exists
+because of. Two things now keep it honest: the engine accepts a frame *provider* and
+re-reads it inside its own resize path, and the client refreshes on 
+esize plus a
+ResizeObserver on the transcript (#root) and ody, because collapsing the
+sidebar moves the pane without resizing the window at all.
+
 **Finely dashed.** The orrery sits on the pane's midline at radius 0.38 of
 the short side, rings from 0.34 to 1.0 of that. Each ring is dashed at
 

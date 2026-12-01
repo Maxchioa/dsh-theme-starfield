@@ -195,7 +195,7 @@ function check(name, condition, detail) {
 
 /* ------------------------------------------------------------ dark surface */
 
-function run(mode, size) {
+function run(mode, size, extra) {
   const ctxStub = makeContext();
   const canvasSize = { width: 1600, height: 1000 };
   const canvas = {
@@ -239,11 +239,11 @@ function run(mode, size) {
   global.requestAnimationFrame = win.requestAnimationFrame;
   global.cancelAnimationFrame = win.cancelAnimationFrame;
 
-  const field = engine.createStarfield(canvas, {
+  const field = engine.createStarfield(canvas, Object.assign({
     seed: 424242,
     mode,
     avoid: () => AVOID,
-  });
+  }, extra || {}));
   check(mode + ': engine constructed', !!field);
   if (!field) return null;
 
@@ -521,6 +521,7 @@ check('light: the orrery is sized to the pane',
   'sweep radius ' + (framedWedges[0] && framedWedges[0].r) + ' for a 720px pane');
 light.field.setFrame(null);
 
+
 /* --------------------------------------------------------- the instrument moves */
 
 const later = panelFrame(20);
@@ -615,6 +616,39 @@ if (typeof visibility === 'function') {
   check('the resumed tick draws the instrument', light.ctxStub._fills.length >= 1,
     'no sweep or planet in the resumed frame');
 }
+
+/* ------------------------------------------- a resize re-takes the measurement */
+
+// Reported: the orrery drifts off centre after resizing. The frame is a
+// measurement of the DOM, and a resize moves the transcript: the engine has to
+// re-take it rather than keep the midline of the layout it was last told about.
+let paneBox = { left: 300, top: 0, width: 700, height: 900 };
+const resizedRun = run('light', undefined, { frame: () => paneBox });
+const centreOf = (fills) => {
+  const wedge = fills.filter((f) => f.r > 100);
+  return wedge.length ? { x: wedge[0].x, y: wedge[0].y } : null;
+};
+resizedRun.field.drawAt(6);
+const beforeCentre = centreOf(resizedRun.ctxStub._fills.slice());
+check('light: the frame provider drives the centre',
+  beforeCentre && Math.abs(beforeCentre.x - (300 + 700 / 2)) < 1,
+  JSON.stringify(beforeCentre));
+
+// A narrower window, and the pane moving left as the sidebar stays put.
+paneBox = { left: 280, top: 0, width: 520, height: 880 };
+resizedRun.canvas.width = 1100;
+resizedRun.win.emit('resize');
+// Only the resize debounce: flushing everything would also run the light tick,
+// which re-arms itself and never terminates.
+const pendingTimers = resizedRun.win.timers;
+const resizeDebounce = pendingTimers[pendingTimers.length - 1];
+if (typeof resizeDebounce === 'function') resizeDebounce();
+resizedRun.ctxStub._fills.length = 0;
+resizedRun.field.drawAt(6);
+const afterCentre = centreOf(resizedRun.ctxStub._fills.slice());
+check('light: a resize re-measures the pane',
+  afterCentre && Math.abs(afterCentre.x - (280 + 520 / 2)) < 1,
+  JSON.stringify(afterCentre) + ' for pane midline ' + (280 + 520 / 2));
 
 /* --------------------------------------------------------------- setMode */
 
