@@ -154,7 +154,9 @@ Facts established while packaging (all verified in the shipped code):
     are inverted, because the reference has no light slot of its own. The panel is
     one flat fill + a whisper-light engraved grid (32px minor, 128px major, 0.035 /
     0.10 - at 0.10/0.24 it competed with 14px text, which is the one thing a
-    background may never do) + orange reticle corners + an ORRERY: five dashed
+    background may never do), PHASED FROM THE ORRERY CENTRE so a major rule runs
+    through the star on both axes and those two rules are drawn as the origin axes at
+    0.17 (laid out from the canvas corner it read as wallpaper) + orange reticle corners + an ORRERY: five dashed
     orbit rings, a 26-slice acquisition sweep with a hairline leading edge rotating
     once per 14s, and a planet per ring on a 26-96s period. **The orrery is centred
     on the chat pane, not the window:** the canvas spans the window, so

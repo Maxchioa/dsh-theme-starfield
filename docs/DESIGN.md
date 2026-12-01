@@ -447,6 +447,13 @@ reading column: five dashed orbit rings, an acquisition sweep rotating once ever
 14 seconds, and a planet on each ring travelling it in 26–96s. A single hairline
 edge closes it.
 
+**The grid has an origin.** It is phased from the orrery's centre rather than laid
+out from the canvas corner: a major rule runs through the star on both axes, and the
+two rules that do are drawn as the origin axes at 0.17 instead of 0.10. Laid out from
+the corner the rules read as wallpaper — the sun sat somewhere inside a cell and
+nothing crossed it. Every other rule is a multiple of the 32px spacing away from that
+origin, so the reading column and the instrument share one frame of reference.
+
 **The grid is a whisper, deliberately.** At the first pass it ran at 0.10 / 0.24,
 which read as strongly as the body text and made paragraphs harder to scan — the
 one thing a background may never do. It is now 0.035 minor / 0.10 major with a

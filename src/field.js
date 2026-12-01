@@ -579,33 +579,48 @@ function createStarfield(canvas, options) {
   var PLANET_RINGED = [false, false, true, false, false];
 
   /**
-   * The engraved technical grid.
+   * The engraved technical grid, anchored on the orrery's centre.
    *
-   * Plotter paper, not decoration: a very light rule every 32px, a slightly
-   * heavier one every four cells. Kept at a whisper — at 0.10/0.24 it read as
-   * strongly as the text and made paragraphs harder to scan, which is the one
-   * thing a background may never do.
+   * An axis has an origin. Laid out from the canvas corner the rules read as
+   * wallpaper - the sun sat somewhere inside a cell and nothing crossed it - so the
+   * grid is phased from the star: a major rule runs through it on both axes, and the
+   * two rules that do are drawn as the origin axes, a shade stronger than the rest.
+   *
+   * Everything is offset by half a pixel so a 1px rule lands on a device pixel
+   * instead of straddling two.
+   * @param centre - the orrery centre in CSS px; becomes the grid's origin.
    */
-  function drawGrid() {
+  function drawGrid(centre) {
     var w = state.width;
     var h = state.height;
+    var step = GRID_MINOR;
     var minor = colors.grid;
     var major = cssVar('--sf-border-1', 'rgba(31, 39, 50, 0.10)');
+    var axis = 'rgba(31, 39, 50, 0.17)';
+    var originX = Math.round(centre.x);
+    var originY = Math.round(centre.y);
     ctx2d.lineWidth = 1;
-    var i;
-    var cell;
-    for (i = 0, cell = 0; i <= w; i += GRID_MINOR, cell += 1) {
-      ctx2d.strokeStyle = cell % GRID_MAJOR_EVERY === 0 ? major : minor;
+
+    var k;
+    var kMin = Math.floor((0 - originX) / step);
+    var kMax = Math.ceil((w - originX) / step);
+    for (k = kMin; k <= kMax; k += 1) {
+      var x = originX + k * step + 0.5;
+      ctx2d.strokeStyle = k === 0 ? axis : k % GRID_MAJOR_EVERY === 0 ? major : minor;
       ctx2d.beginPath();
-      ctx2d.moveTo(i + 0.5, 0);
-      ctx2d.lineTo(i + 0.5, h);
+      ctx2d.moveTo(x, 0);
+      ctx2d.lineTo(x, h);
       ctx2d.stroke();
     }
-    for (i = 0, cell = 0; i <= h; i += GRID_MINOR, cell += 1) {
-      ctx2d.strokeStyle = cell % GRID_MAJOR_EVERY === 0 ? major : minor;
+
+    kMin = Math.floor((0 - originY) / step);
+    kMax = Math.ceil((h - originY) / step);
+    for (k = kMin; k <= kMax; k += 1) {
+      var y = originY + k * step + 0.5;
+      ctx2d.strokeStyle = k === 0 ? axis : k % GRID_MAJOR_EVERY === 0 ? major : minor;
       ctx2d.beginPath();
-      ctx2d.moveTo(0, i + 0.5);
-      ctx2d.lineTo(w, i + 0.5);
+      ctx2d.moveTo(0, y);
+      ctx2d.lineTo(w, y);
       ctx2d.stroke();
     }
   }
@@ -819,11 +834,11 @@ function createStarfield(canvas, options) {
     ctx2d.fillStyle = colors.paper1;
     ctx2d.fillRect(0, 0, w, h);
 
-    // 2. the engraved grid, at a whisper
-    drawGrid();
+    // 2. the engraved grid, phased from the instrument's centre
+    var centre = orreryCentre();
+    drawGrid(centre);
 
     // 3. the instrument
-    var centre = orreryCentre();
     drawSweep(t, centre);
     drawOrbits(centre);
     drawStar(centre);

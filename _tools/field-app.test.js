@@ -471,6 +471,23 @@ check('light: the technical grid is drawn',
   verticals.length >= 20 && horizontals.length >= 12,
   verticals.length + ' vertical, ' + horizontals.length + ' horizontal rules');
 
+// The grid is phased from the orrery's centre, not from the canvas corner: a rule
+// runs through the star on both axes, and every other rule is a multiple of the
+// spacing away from it. Laid out from the corner it read as wallpaper.
+const axisVertical = verticals.filter((s) => Math.abs(s.points[0].x - 800.5) < 0.01);
+const axisHorizontal = horizontals.filter((s) => Math.abs(s.points[0].y - 500.5) < 0.01);
+check('light: a grid axis runs through the star',
+  axisVertical.length === 1 && axisHorizontal.length === 1,
+  axisVertical.length + ' vertical axis, ' + axisHorizontal.length + ' horizontal axis');
+// Only full-height rules are grid rules; the short ones are the reticle corners.
+const gridRules = verticals.filter((s) => s.points[0].y === 0 && s.points[1].y === 1000);
+const offGrid = gridRules.filter((s) => {
+  const offset = (s.points[0].x - 0.5 - 800) % 32;
+  return Math.abs(offset) > 0.01 && Math.abs(Math.abs(offset) - 32) > 0.01;
+});
+check('light: every rule is a multiple of the spacing from the star',
+  offGrid.length === 0, offGrid.length + ' off-grid rules: ' + JSON.stringify(offGrid.slice(0, 3)));
+
 // Reticle corners: short segments in the working orange, at the four corners.
 const corners = frame0.strokes.filter((s) => {
   const xs = [s.points[0].x, s.points[1].x];
