@@ -532,6 +532,14 @@ transparent — only cards are opaque — so the sun shows through the text and 
 occluded only when a card happens to sit exactly on the midline, which is what the
 reference does with its own labels.
 
+**The planets obey Kepler.** Periods are not a list: `planetPeriod()` derives them
+from `T ∝ r^1.5`, so linear speed falls as `1/√r`. With the innermost at 26s the five
+run 26 / 47 / 72 / 100 / 131s, and their speeds 32 / 26 / 23 / 20 / 19 px/s — a 1.7×
+spread against the 1.25× the literal list produced. That list was chosen for "slow and
+calm" and happened to be nearly proportional to the radii, which is exactly the
+condition that flattens linear speed: every planet crawled at the same pixel rate, a
+conveyor belt rather than a system.
+
 **Planets differ.** Sizes run 1.9–4.2px, each in one of the panel\'s four accents
 (never the ink, which read as a hole in the paper), and the third carries a squashed
 ring — the one detail that makes a 3px dot read as a world rather than a bead.

@@ -158,7 +158,10 @@ Facts established while packaging (all verified in the shipped code):
     through the star on both axes and those two rules are drawn as the origin axes at
     0.17 (laid out from the canvas corner it read as wallpaper) + orange reticle corners + an ORRERY: five dashed
     orbit rings, a 26-slice acquisition sweep with a hairline leading edge rotating
-    once per 14s, and a planet per ring on a 26-96s period. **The orrery is centred
+    once per 14s, and a planet per ring whose period follows Kepler (T proportional
+    to r^1.5, so linear speed falls as 1/sqrt(r): 26/47/72/100/131s, 32 to 19 px/s).
+    The literal period list this replaced was nearly proportional to the radii, which
+    made every planet crawl at the same pixel speed. **The orrery is centred
     on the chat pane, not the window:** the canvas spans the window, so
     canvas-centre put it ~150px left of the reading column. The client measures the
     transcript (frameOf: union of the merged prose bands) and calls

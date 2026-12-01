@@ -524,6 +524,27 @@ const planets = frame0.fills.filter(
 check('light: the acquisition sweep is drawn', wedges.length >= 10, wedges.length + ' wedge slices');
 check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6,
   planets.length + ' planets');
+// Periods follow Kepler's third law, so linear speed falls as 1/sqrt(r): the inner
+// worlds hurry and the outer ones drift. The literal periods this replaced were
+// almost proportional to the radii, which made every planet crawl at the same speed.
+const orbits = light.field.planets();
+check('light: the engine exposes the orbits for this test', orbits.length === 5,
+  String(orbits.length));
+check('light: the innermost period is the base period', Math.abs(orbits[0].period - 26) < 1e-6,
+  String(orbits[0].period));
+const keplerError = orbits.map((orbit, i) => {
+  const ratio = orbit.radius / orbits[0].radius;
+  const expected = orbits[0].period * Math.pow(ratio, 1.5);
+  return Math.abs(orbit.period - expected) / expected;
+});
+check('light: periods follow T proportional to r^1.5',
+  keplerError.every((error) => error < 1e-9),
+  JSON.stringify(keplerError));
+const speeds = orbits.map((orbit) => (2 * Math.PI * orbit.radius) / orbit.period);
+const speedSpread = Math.max(...speeds) / Math.min(...speeds);
+check('light: the planets do not share one absolute speed', speedSpread > 1.5,
+  'spread ' + speedSpread.toFixed(2) + 'x');
+
 // The reference display is centred on its sun; without one the rings read as a
 // diagram of a system rather than as the system.
 check('light: the orrery has a star at its centre', starFills.length >= 2,

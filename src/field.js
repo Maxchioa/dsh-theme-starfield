@@ -569,7 +569,8 @@ function createStarfield(canvas, options) {
   var SWEEP_PERIOD = 14; // seconds per revolution
   var SWEEP_SPREAD = 0.46; // radians in the wedge
   var SWEEP_SLICES = 26;
-  var PLANET_PERIODS = [26, 41, 57, 78, 96];
+  /** Period of the innermost planet, seconds. The rest follow Kepler. */
+  var INNER_PERIOD = 26;
   var PLANET_PHASES = [0.4, 2.1, 4.0, 1.2, 3.3];
   // Radii in px: a system of different worlds, not five identical beads.
   var PLANET_SIZES = [4.2, 2.2, 3.0, 1.9, 3.6];
@@ -689,6 +690,20 @@ function createStarfield(canvas, options) {
   }
 
   /**
+   * Period of the planet on ring `index`, from Kepler's third law.
+   *
+   * T proportional to r^1.5, so linear speed falls as 1/sqrt(r). The literal periods
+   * this replaces happened to be almost proportional to the radii, which made every
+   * planet crawl at the same pixel speed - a conveyor belt rather than a system.
+   * @param index - orbit index, 0 innermost.
+   * @returns period in seconds.
+   */
+  function planetPeriod(index) {
+    var ratio = orbitRadius(index) / orbitRadius(0);
+    return INNER_PERIOD * Math.pow(ratio, 1.5);
+  }
+
+  /**
    * The orbits: finely dashed rings.
    *
    * Drawn dash by dash — not with `setLineDash` — because the dash length has to
@@ -800,7 +815,7 @@ function createStarfield(canvas, options) {
     // paper rather than as a world.
     var tones = [colors.accent, colors.route, colors.ok, colors.alert];
     for (var i = 0; i < ORBIT_COUNT; i += 1) {
-      var angle = (t / PLANET_PERIODS[i]) * TAU + PLANET_PHASES[i];
+      var angle = (t / planetPeriod(i)) * TAU + PLANET_PHASES[i];
       var radius = orbitRadius(i);
       var x = centre.x + Math.cos(angle) * radius;
       var y = centre.y + Math.sin(angle) * radius;
@@ -1231,6 +1246,14 @@ function createStarfield(canvas, options) {
     /** The frame the panel is currently centred on; null before it is measured. */
     frame: function () {
       return state.frame;
+    },
+    /** The planets' orbit radii and periods, for the tests. */
+    planets: function () {
+      var out = [];
+      for (var i = 0; i < ORBIT_COUNT; i += 1) {
+        out.push({ radius: orbitRadius(i), period: planetPeriod(i) });
+      }
+      return out;
     },
     /** Draw one frame at a given time (seconds). Tests use it to step the field. */
     drawAt: function (seconds) {
