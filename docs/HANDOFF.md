@@ -176,12 +176,14 @@ Facts established while packaging (all verified in the shipped code):
     Rings are dashed at radius/2.6 with a 45 percent duty; planets run 1.9-4.2px,
     one carrying a ring. **There is a star at the centre** (brass disc, hot core,
     warm halo from --sf-glow = #FFF5CC, the reference's --sun-glow), and its position
-    is measured into the OPEN BAND above the composer: the canvas is behind the DOM,
-    so a centre at the pane's middle is hidden under the transcript's cards - which
-    is exactly what happened first time round. The client sends centreX/centreY
-    (contentBottom..composer.top midpoint, or composer.top - 110 when the band is
-    under 200px) and the engine draws the star, rings and sweep around it; the radius
-    stays column-driven so the rings may cross the content.
+    sits on a FIXED centre: the pane midline horizontally, mid-height vertically. An
+    "open band" placement (between the last prose block and the composer) was tried
+    and reverted on two reports - it sits near the composer in a long conversation,
+    so the instrument read as off-centre (star at y=957 in a 1228px window), and the
+    band moves with the transcript, so every scroll re-placed the centre and the
+    background flickered. Prose is transparent, so a fixed centre still shows the sun
+    through the text; only a card on the exact midline occludes it. Do not make this
+    placement content-dependent again: it cannot be both stable and always-visible.
     **Two flicker bugs, both fixed and both tested:** the panel used to skip dashes
     and planets inside prose rects, which toggled dozens of them on every scroll -
     it now ignores the rects entirely and stays continuous at alphas below the text

@@ -505,18 +505,25 @@ of the first version\'s 56 coarse dashes per ring, which read as a chain. All fi
 rings share one weight (navy at 0.12): at 0.035 only the outer ring read at all and
 the instrument looked like a single arc.
 
-**The centre is a star, and it sits where it can be seen.** The rings and the sweep
-are drawn around a brass disc with a hot core and a warm halo (`--sf-glow`, the
-reference's `--sun-glow`). Without it the rings read as a diagram of a system rather
-than as the system itself.
+**The centre is a star, on a fixed centre.** The rings and the sweep are drawn
+around a brass disc with a hot core and a warm halo (`--sf-glow`, the reference's
+`--sun-glow`). Without it the rings read as a diagram of a system rather than as the
+system itself.
 
-The first version drew the star at the pane's centre and nobody saw it: the canvas is
-behind the DOM, and the middle of the pane is where the transcript's cards are. The
-centre is now measured into the **open band** between the last block of prose and the
-composer — `contentBottom..composer.top`, its midpoint, with a fallback just above the
-composer when a dense transcript leaves less than 200px. The radius stays
-column-driven, so the rings still cross the content at a whisper while the sun sits in
-open space. An instrument whose focal point is always covered is not an instrument.
+The centre is the pane's midline horizontally and its mid-height vertically, and it
+does not move. Two attempts to be cleverer than that failed:
+
+1. The pane's centre is sometimes covered — the canvas sits behind the DOM, and a
+   card is opaque. Measured into the "open band" above the composer, the instrument
+   was *always* visible and *never* centred: the band's midpoint sits near the
+   composer in a long conversation (the star measured y=957 in a 1228px window).
+2. That band also moves with the transcript, so every scroll re-placed the centre:
+   the background flickered while reading.
+
+A fixed centre cannot do either. It does not need to dodge content, because prose is
+transparent — only cards are opaque — so the sun shows through the text and is
+occluded only when a card happens to sit exactly on the midline, which is what the
+reference does with its own labels.
 
 **Planets differ.** Sizes run 1.9–4.2px, each in one of the panel\'s four accents
 (never the ink, which read as a hole in the paper), and the third carries a squashed

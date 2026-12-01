@@ -144,33 +144,21 @@ function measureFrame() {
   var column = composer || (prose.length ? boxOf(prose) : null);
   if (!column) return null;
 
-  // Vertically the instrument belongs in the open: the canvas is behind the DOM, so
-  // a centre that lands under a card is a centre nobody sees. The gap runs from the
-  // last block of prose to the composer.
-  var floor = composer ? composer.top : window.innerHeight;
-  var contentBottom = 0;
-  for (var i = 0; i < prose.length; i += 1) {
-    var bottom = prose[i].top + prose[i].height;
-    if (bottom <= floor - 4) contentBottom = Math.max(contentBottom, bottom);
-  }
-  var band = floor - contentBottom;
-  var centreY;
-  if (band >= 200) {
-    centreY = contentBottom + band / 2;
-  } else if (composer) {
-    // A dense transcript: sit just above the composer rather than under a card.
-    centreY = Math.max(contentBottom + 40, composer.top - 110);
-  } else {
-    centreY = window.innerHeight / 2;
-  }
-
+  // Vertically the instrument is fixed at the pane's mid-height. An "open band"
+  // between the prose and the composer was tried and reverted: its midpoint sits
+  // near the composer in a long conversation (so the instrument read as off-centre,
+  // y=957 in a 1228px window) and it moves with the transcript (so every scroll
+  // re-placed the centre - a flicker). A fixed centre cannot do either.
+  //
+  // It does not need to dodge the content: prose is transparent, and only cards are
+  // opaque. The reference puts its sun behind labels too.
   return {
     left: column.left,
-    top: contentBottom,
+    top: 0,
     width: column.width,
-    height: Math.max(1, band),
+    height: window.innerHeight,
     centreX: column.left + column.width / 2,
-    centreY: centreY,
+    centreY: window.innerHeight / 2,
   };
 }
 

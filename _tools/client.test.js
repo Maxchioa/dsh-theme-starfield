@@ -290,6 +290,12 @@ ok('the field is told where the chat pane is', !!frame);
 ok('the pane is measured from the composer', frame && frame.left === 500 && frame.width === 760,
   JSON.stringify(frame));
 
+// The centre is fixed: midline horizontally, mid-height vertically. An "open band"
+// measurement was tried and reverted - it sat near the composer in a long
+// conversation and moved with the transcript on every scroll.
+ok('the centre is the pane midline and mid-height',
+  frame && frame.centreX === 880 && frame.centreY === 500, JSON.stringify(frame));
+
 // ...and scrolling the history does not move it. The prose node moves; the frame
 // must not, which is exactly the bug that made the orrery drift right.
 if (field && proseNode) {
@@ -303,6 +309,8 @@ if (field && proseNode) {
   const after = field.frame();
   ok('a scroll does not move the pane',
     after && after.left === 500 && after.width === 760, JSON.stringify(after));
+  ok('a scroll does not move the centre either',
+    after && after.centreX === 880 && after.centreY === 500, JSON.stringify(after));
 }
 
 const allObservations = observers.flatMap((o) => o.observations);
