@@ -173,6 +173,12 @@ Facts established while packaging (all verified in the shipped code):
     on screen and the orrery drifted right on every scroll, maximise or drag. The
     composer never scrolls, so it is scroll-invariant by construction; with no
     composer the fallback unions the RAW prose rects, never the merged bands.
+    **The pane is measured from the layout centre column** (`[class*="centerCol"]` from
+    @deepseek-ai/dsh-client-ui-layout; the hash is build-specific, so match the suffix).
+    It exists on every tab, so plugins and automation measure the same pane as chat - the
+    earlier chain started with the composer and the prose, which are chat-only, so a
+    resize on those tabs fell back to the window centre. Fallback order: centre column,
+    sidebar right edge, composer, prose, keep the last box.
     **A view with nothing to measure keeps the last pane:** the plugins and settings
     views have no composer and no prose, so a resize there measured nothing - and
     clearing the frame fell back to the WINDOW centre, ~150px left, behind the

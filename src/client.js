@@ -96,6 +96,16 @@ function mergeBands(rects) {
   return merged;
 }
 
+/**
+ * The layout's own columns.
+ *
+ * `AppFrame.module.css` generates `BynINW_centerCol` / `BynINW_sidebarCol`; the hash is
+ * build-specific, so the suffix is what is matched. The centre column is the pane on
+ * every tab - chat, plugins, automation - which the composer and the prose are not.
+ */
+var CENTRE_COLUMN_SELECTOR = '[class*="centerCol"]';
+var SIDEBAR_SELECTOR = '[class*="sidebarCol"]';
+
 /** The composer: it spans the reading column and never scrolls away. */
 var COMPOSER_SELECTOR = '#root [class*="composerSeat"], #root [class*="composerStack"]';
 
@@ -138,20 +148,64 @@ function boxOf(nodes) {
  * whatever the history is doing.
  * @returns left/top/width/height, or null when the app has no composer yet.
  */
+/**
+ * The largest matching box, since a class fragment can match several elements.
+ * @param selector - CSS selector.
+ * @returns left/top/width/height, or null.
+ */
+function biggestBox(selector) {
+  var nodes;
+  try {
+    nodes = document.querySelectorAll(selector);
+  } catch (error) {
+    return null;
+  }
+  var best = null;
+  for (var i = 0; i < nodes.length; i += 1) {
+    var r = nodes[i].getBoundingClientRect();
+    if (!(r.width > 0) || !(r.height > 0)) continue;
+    if (!best || r.width * r.height > best.width * best.height) {
+      best = { left: r.left, top: r.top, width: r.width, height: r.height };
+    }
+  }
+  return best;
+}
+
 function measureFrame() {
+  // 1. the layout's centre column: the pane itself, on every tab, independent of what
+  //    the tab happens to render.
+  var centre = biggestBox(CENTRE_COLUMN_SELECTOR);
+  if (centre) return frameFrom(centre);
+
+  // 2. the sidebar: the pane is everything to its right.
+  var sidebar = biggestBox(SIDEBAR_SELECTOR);
+  if (sidebar) {
+    var paneLeft = sidebar.left + sidebar.width;
+    return frameFrom({ left: paneLeft, width: Math.max(1, window.innerWidth - paneLeft) });
+  }
+
+  // 3. chat-only fallbacks.
   var composer = boxOf(document.querySelectorAll(COMPOSER_SELECTOR));
   var prose = proseBoxes();
   var column = composer || (prose.length ? boxOf(prose) : null);
   if (!column) return null;
 
-  // Vertically the instrument is fixed at the pane's mid-height. An "open band"
-  // between the prose and the composer was tried and reverted: its midpoint sits
-  // near the composer in a long conversation (so the instrument read as off-centre,
-  // y=957 in a 1228px window) and it moves with the transcript (so every scroll
-  // re-placed the centre - a flicker). A fixed centre cannot do either.
-  //
-  // It does not need to dodge the content: prose is transparent, and only cards are
-  // opaque. The reference puts its sun behind labels too.
+  return frameFrom(column);
+}
+
+/**
+ * The frame the engine gets: a column box plus an explicit centre.
+ *
+ * Vertically the instrument is fixed at the pane's mid-height. An "open band" between
+ * the prose and the composer was tried and reverted: its midpoint sits near the
+ * composer in a long conversation (the instrument read as off-centre) and it moves with
+ * the transcript (every scroll re-placed the centre - a flicker). A fixed centre cannot
+ * do either, and it does not need to dodge the content: prose is transparent, and only
+ * cards are opaque. The reference puts its sun behind labels too.
+ * @param column - left/top/width/height of the pane.
+ * @returns the frame object.
+ */
+function frameFrom(column) {
   return {
     left: column.left,
     top: 0,

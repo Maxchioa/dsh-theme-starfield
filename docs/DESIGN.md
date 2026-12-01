@@ -495,6 +495,17 @@ canvas centre when nothing is measurable. The *reticles* stay on the window's
 corners: they are the bezel marks of the panel, which is the window, while the
 orrery is the instrument on the panel.
 
+**Measured from the layout, not from the transcript.** The pane comes from the app
+frame's own centre column — `@deepseek-ai/dsh-client-ui-layout` renders
+`[class*="centerCol"]`, and the generated hash is build-specific so the suffix is what is
+matched. That column exists on *every* tab, so plugins and automation measure the same
+pane as the chat does, and the instrument no longer jumps when you switch tabs.
+
+The fallback chain is now: centre column → sidebar's right edge → composer → prose →
+keep the last box. The composer and the prose were the first two sources, and they are
+chat-only: that is why a resize on the plugins tab used to fall back to the *window*
+centre, ~150px left of the pane.
+
 **A view with nothing to measure keeps the last pane.** The box comes from the
 composer (or the prose). The plugins and settings views have neither, so a resize there
 measured nothing — and clearing the frame made the engine fall back to the *window*

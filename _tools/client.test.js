@@ -84,6 +84,10 @@ const rootNode = makeElement('div');
 // Reported: the orrery was centred only at start-up, then drifted right on scroll,
 // because the frame was the union of the *merged* prose bands (which carry the
 // left/width of the first block in each group).
+// The layout's own columns. `AppFrame.module.css` generates `BynINW_centerCol`, so the
+// class is matched by its suffix; the centre column exists on every tab.
+let centreColumnNode = null;
+let sidebarNode = null;
 const composerNode = {
   getBoundingClientRect: () => ({ left: 500, top: 880, width: 760, height: 90 }),
 };
@@ -132,6 +136,8 @@ const document = {
     return id === 'root' ? rootNode : null;
   },
   querySelectorAll(selector) {
+    if (/centerCol/.test(selector)) return centreColumnNode ? [centreColumnNode] : [];
+    if (/sidebarCol/.test(selector)) return sidebarNode ? [sidebarNode] : [];
     // The prose list is broader than the composer list and *contains* the composer
     // selector, so route on the prose entries first: this is what lets the tests
     // tell "measured from the composer" apart from "measured from prose".
@@ -356,7 +362,18 @@ if (effects.length === 1) {
     'head=' + head.children.length + ' body=' + body.children.length);
 
   // ...and the guard must release, or a re-enable in Settings would do nothing.
+  // The re-install is also the mount that measures the centre column: plugins and
+  // automation have no composer and no prose, and keeping the last box did not survive
+  // a resize, so the pane comes from the layout itself.
+  centreColumnNode = {
+    getBoundingClientRect: () => ({ left: 300, top: 0, width: 1000, height: 800 }),
+  };
   plugin.apply(ctx);
+  const installedField = windowStub.__dshThemeStarfield && windowStub.__dshThemeStarfield.field;
+  const centrePane = installedField && typeof installedField.frame === 'function' ? installedField.frame() : null;
+  ok('the pane is measured from the layout centre column',
+    centrePane && centrePane.left === 300 && centrePane.centreX === 800,
+    JSON.stringify(centrePane));
   ok('the theme installs again after teardown',
     overrides.length === 2 && body.children.filter((c) => c.id === 'sf-field').length === 1,
     'overrides=' + overrides.length);
