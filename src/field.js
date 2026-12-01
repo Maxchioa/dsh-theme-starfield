@@ -1171,6 +1171,10 @@ function createStarfield(canvas, options) {
       state.frame = next;
       if (changed && isLight()) draw(nowSeconds(), true);
     },
+    /** The frame the panel is currently centred on; null before it is measured. */
+    frame: function () {
+      return state.frame;
+    },
     /** Draw one frame at a given time (seconds). Tests use it to step the field. */
     drawAt: function (seconds) {
       // The panel is a pure function of time, so a held frame is just that time.

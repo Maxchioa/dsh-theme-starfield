@@ -162,15 +162,19 @@ Facts established while packaging (all verified in the shipped code):
     transcript (frameOf: union of the merged prose bands) and calls
     field.setFrame(); the engine centres on that box's midline and sizes to
     0.56*width (capped at 0.40*height), falling back to the canvas centre when there
-    is no transcript yet. **The frame is re-measured, not cached:** the client also
-    passes a frame *provider*, which the engine re-reads inside its own resize path,
-    and the client refreshes on window resize and on a ResizeObserver over #root +
-    body. Otherwise a resize leaves the instrument on the old midline (a reported
-    bug), and collapsing the sidebar moves the pane with no resize event at all.
-    Reticles stay on the window corners: they are the panel's
-    bezel, the orrery is the instrument on it. Rings are dashed at radius/2.6 with a
-    45% duty (56 coarse dashes read as a chain); planets run 1.9-4.2px, one carrying
-    a ring.
+    is no transcript yet. **The box is the composer's, not the transcript's:** the
+    first version unioned the *merged* prose bands, and those carry the left/width
+    of the first block in each group - so the union followed whichever blocks were
+    on screen and the orrery drifted right on every scroll, maximise or drag. The
+    composer never scrolls, so it is scroll-invariant by construction; with no
+    composer the fallback unions the RAW prose rects, never the merged bands.
+    **The frame is re-measured, not cached:** the client passes a frame *provider*,
+    which the engine re-reads inside its own resize path, and the client also
+    refreshes on window resize and on a ResizeObserver over #root + body (collapsing
+    the sidebar moves the pane with no resize event at all). Reticles stay on the
+    window corners: they are the panel's bezel, the orrery is the instrument on it.
+    Rings are dashed at radius/2.6 with a 45 percent duty; planets run 1.9-4.2px,
+    one carrying a ring.
     **Two flicker bugs, both fixed and both tested:** the panel used to skip dashes
     and planets inside prose rects, which toggled dozens of them on every scroll -
     it now ignores the rects entirely and stays continuous at alphas below the text

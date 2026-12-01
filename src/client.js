@@ -96,29 +96,66 @@ function mergeBands(rects) {
   return merged;
 }
 
+/** The composer: it spans the reading column and never scrolls away. */
+var COMPOSER_SELECTOR = '#root [class*="composerSeat"], #root [class*="composerStack"]';
+
 /**
- * The box the transcript occupies: the union of the merged bands.
- *
- * This is the chat surface as the user sees it — the canvas spans the whole window,
- * but the sidebar is opaque and the reading column is what matters, so an
- * instrument centred on the window looks off-centre on the pane.
- * @param rects - merged bands in viewport coordinates.
- * @returns left/top/width/height, or null when there is no transcript yet.
+ * The union of a node list's boxes, in viewport coordinates.
+ * @param nodes - anything with getBoundingClientRect.
+ * @returns left/top/width/height, or null when nothing is measurable.
  */
-function frameOf(rects) {
-  if (!rects || !rects.length) return null;
+function boxOf(nodes) {
+  if (!nodes || !nodes.length) return null;
   var left = Infinity;
   var right = -Infinity;
   var top = Infinity;
   var bottom = -Infinity;
-  for (var i = 0; i < rects.length; i += 1) {
-    left = Math.min(left, rects[i].left);
-    right = Math.max(right, rects[i].left + rects[i].width);
-    top = Math.min(top, rects[i].top);
-    bottom = Math.max(bottom, rects[i].top + rects[i].height);
+  var found = false;
+  for (var i = 0; i < nodes.length; i += 1) {
+    var r = nodes[i].getBoundingClientRect();
+    if (!(r.width > 0) || !(r.height > 0)) continue;
+    found = true;
+    left = Math.min(left, r.left);
+    right = Math.max(right, r.left + r.width);
+    top = Math.min(top, r.top);
+    bottom = Math.max(bottom, r.top + r.height);
   }
-  if (!(right > left) || !(bottom > top)) return null;
+  if (!found || !(right > left) || !(bottom > top)) return null;
   return { left: left, top: top, width: right - left, height: bottom - top };
+}
+
+/**
+ * The box the chat surface occupies.
+ *
+ * The canvas spans the whole window, but the sidebar is opaque and the reading
+ * column is what the user sees, so the instrument is centred on the column.
+ *
+ * **Measured from the composer, not from the transcript.** The first version took
+ * the union of the merged prose bands — and those bands carry the left/width of the
+ * *first* block in each group, so the union depended on which blocks were in view.
+ * Any scroll, maximise or DPI change therefore re-derived a different box, and the
+ * instrument drifted right. The composer is structural: same column, same place,
+ * whatever the history is doing.
+ * @returns left/top/width/height, or null when the app has no composer yet.
+ */
+function measureFrame() {
+  var composer = boxOf(document.querySelectorAll(COMPOSER_SELECTOR));
+  if (composer) return composer;
+  // No composer (a read-only surface, or the first paint): fall back to the raw
+  // prose boxes, never to the merged bands.
+  var prose = [];
+  try {
+    var nodes = document.querySelectorAll(PROSE_SELECTOR);
+    for (var i = 0; i < nodes.length; i += 1) {
+      var r = nodes[i].getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) prose.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+    }
+  } catch (error) {
+    return null;
+  }
+  return boxOf(prose.map(function (rect) {
+    return { getBoundingClientRect: function () { return rect; } };
+  }));
 }
 
 /**
@@ -251,9 +288,7 @@ function install(ctx) {
     avoid: proseRects,
     // The engine re-reads this whenever it resizes, so a window resize cannot
     // leave the instrument centred on the previous layout.
-    frame: function () {
-      return frameOf(proseRects());
-    },
+    frame: measureFrame,
   });
   if (controller) {
     if (window.__dshThemeStarfield) window.__dshThemeStarfield.field = controller;
@@ -297,13 +332,13 @@ function install(ctx) {
       appliedSignature = nextSignature;
       paintDocumentGround();
       controller.setMode(mode);
-      controller.setFrame(frameOf(rects));
+      controller.setFrame(measureFrame());
       controller.refresh();
     }, 220);
   }
   paintDocumentGround();
   if (controller && typeof controller.setFrame === 'function') {
-    controller.setFrame(frameOf(proseRects()));
+    controller.setFrame(measureFrame());
   }
 
   if (typeof MutationObserver === 'function') {

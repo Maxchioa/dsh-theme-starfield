@@ -468,15 +468,25 @@ owSeconds(). Both
 causes are covered by tests that fail on the old code: a scroll refresh must draw
 the same amount as before, at the same moment.
 
-**The pane, not the window.** The canvas spans the whole window, but the sidebar is
-opaque: an instrument centred on the window sits roughly 150px left of the pane the
-user is actually reading, which reads as a mistake because it is one. The client
-measures the transcript — the union of the merged prose bands, rameOf() — and
-hands it to the engine (setFrame()), which centres the orrery on that box's
-midline and sizes it to the box's width (0.56·width, capped at 0.40·height). No
-frame yet means no transcript, and the orrery falls back to the canvas centre. The
-*reticles* stay on the window's corners: they are the bezel marks of the panel,
-which is the window, while the orrery is the instrument on the panel.
+**The pane, not the window — and the composer, not the transcript.** The canvas
+spans the whole window, but the sidebar is opaque: an instrument centred on the
+window sits roughly 150px left of the pane the user reads, which reads as a mistake
+because it is one.
+
+The first version of this measured the pane from the *transcript* — the union of the
+merged prose bands. It was centred at start-up and drifted right on every scroll,
+maximise or drag, because `mergeBands` gives each merged band the left/width of the
+*first* block in its group: the union depended on which blocks happened to be on
+screen. A layout cannot be measured from scroll-dependent geometry and stay right.
+
+The box now comes from the **composer**: it spans the reading column and never
+scrolls away, so the same column yields the same box whatever the history is doing.
+With no composer (a read-only surface, or the very first paint) the fallback unions
+the *raw* prose rects, never the merged bands. The engine centres on that box's
+midline and sizes to `0.56 × width`, capped at `0.40 × height`, falling back to the
+canvas centre when nothing is measurable. The *reticles* stay on the window's
+corners: they are the bezel marks of the panel, which is the window, while the
+orrery is the instrument on the panel.
 
 **The measurement is re-taken whenever the pane moves.** It was measured once and
 kept, so after a window resize the engine knew the new canvas but still the old

@@ -80,6 +80,13 @@ const head = makeElement('head');
 const documentElement = makeElement('html');
 const rootNode = makeElement('div');
 
+// The composer spans the reading column and does not scroll; the prose does.
+// Reported: the orrery was centred only at start-up, then drifted right on scroll,
+// because the frame was the union of the *merged* prose bands (which carry the
+// left/width of the first block in each group).
+const composerNode = {
+  getBoundingClientRect: () => ({ left: 500, top: 880, width: 760, height: 90 }),
+};
 const proseNode = {
   textContent: 'A paragraph of prose that a route must not cross.',
   getBoundingClientRect: () => ({ left: 520, top: 120, width: 700, height: 60 }),
@@ -125,8 +132,12 @@ const document = {
     return id === 'root' ? rootNode : null;
   },
   querySelectorAll(selector) {
-    // Only the prose selector is expected to match anything.
-    return /#root (p|li)/.test(selector) ? [proseNode] : [];
+    // The prose list is broader than the composer list and *contains* the composer
+    // selector, so route on the prose entries first: this is what lets the tests
+    // tell "measured from the composer" apart from "measured from prose".
+    if (/#root p/.test(selector)) return [proseNode];
+    if (/composer/i.test(selector)) return [composerNode];
+    return [];
   },
   addEventListener() {},
   removeEventListener() {},
@@ -270,6 +281,29 @@ ok('the client watches the transcript\'s own box',
   layoutObservers.length === 1 && layoutObservers[0].observed.length >= 1,
   layoutObservers.length + ' layout observers');
 ok('the canvas is decorative', canvas && canvas.attributes['aria-hidden'] === 'true');
+
+// The frame the panel is centred on is the composer's column, not whatever prose
+// happens to be on screen: it must survive a scroll.
+const field = (windowStub.__dshThemeStarfield && windowStub.__dshThemeStarfield.field) || null;
+const frame = field && typeof field.frame === 'function' ? field.frame() : null;
+ok('the field is told where the chat pane is', !!frame);
+ok('the pane is measured from the composer', frame && frame.left === 500 && frame.width === 760,
+  JSON.stringify(frame));
+
+// ...and scrolling the history does not move it. The prose node moves; the frame
+// must not, which is exactly the bug that made the orrery drift right.
+if (field && proseNode) {
+  ok('the client refreshes on scroll', windowListeners.includes('scroll'),
+    JSON.stringify(windowListeners));
+  // The history scrolls: the prose node moves off to the right and up.
+  proseNode.getBoundingClientRect = () => ({ left: 900, top: -400, width: 300, height: 60 });
+  // Run the client's debounced refresh, which re-measures and hands the frame over.
+  const pendingRefresh = timers[timers.length - 1];
+  if (pendingRefresh && typeof pendingRefresh.fn === 'function') pendingRefresh.fn();
+  const after = field.frame();
+  ok('a scroll does not move the pane',
+    after && after.left === 500 && after.width === 760, JSON.stringify(after));
+}
 
 const allObservations = observers.flatMap((o) => o.observations);
 ok('the surface is observed for changes',
