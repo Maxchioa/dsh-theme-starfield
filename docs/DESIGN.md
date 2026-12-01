@@ -505,6 +505,19 @@ of the first version\'s 56 coarse dashes per ring, which read as a chain. All fi
 rings share one weight (navy at 0.12): at 0.035 only the outer ring read at all and
 the instrument looked like a single arc.
 
+**The centre is a star, and it sits where it can be seen.** The rings and the sweep
+are drawn around a brass disc with a hot core and a warm halo (`--sf-glow`, the
+reference's `--sun-glow`). Without it the rings read as a diagram of a system rather
+than as the system itself.
+
+The first version drew the star at the pane's centre and nobody saw it: the canvas is
+behind the DOM, and the middle of the pane is where the transcript's cards are. The
+centre is now measured into the **open band** between the last block of prose and the
+composer — `contentBottom..composer.top`, its midpoint, with a fallback just above the
+composer when a dense transcript leaves less than 200px. The radius stays
+column-driven, so the rings still cross the content at a whisper while the sun sits in
+open space. An instrument whose focal point is always covered is not an instrument.
+
 **Planets differ.** Sizes run 1.9–4.2px, each in one of the panel\'s four accents
 (never the ink, which read as a hole in the paper), and the third carries a squashed
 ring — the one detail that makes a 3px dot read as a world rather than a bead.

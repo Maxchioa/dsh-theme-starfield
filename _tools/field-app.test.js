@@ -439,9 +439,8 @@ check('light: the only stroked curve is the ringed planet',
   curves.length <= 1 && curves.every((s) => s.r < 20),
   curves.length + ' curved strokes');
 
-// It is flat: one full-canvas fill in the paper colour, and no radial gradients.
-check('light: the plate is a single flat fill', light.ctxStub._radials.length === 0,
-  light.ctxStub._radials.length + ' radial gradients (the plate must be flat)');
+// The plate is flat: one full-canvas fill in the paper colour. Asserted below,
+// against a single frame - the stub accumulates until it is reset.
 const plate = light.ctxStub._skys[0];
 check('light: the first fill covers the canvas in a colour',
   plate && plate.w === 1600 && plate.h === 1000 && typeof plate.style === 'string',
@@ -453,6 +452,7 @@ function panelFrame(moment) {
   light.ctxStub._strokes.length = 0;
   light.ctxStub._fills.length = 0;
   light.ctxStub._linears.length = 0;
+  light.ctxStub._radials.length = 0;
   light.field.drawAt(moment);
   return {
     strokes: light.ctxStub._strokes.slice(),
@@ -461,6 +461,10 @@ function panelFrame(moment) {
 }
 
 const frame0 = panelFrame(0);
+// The only radial gradient on a frame is the star's halo: the plate itself never has
+// one, which is what keeps the text on a flat ground.
+check('light: the plate is a single flat fill', light.ctxStub._radials.length === 1,
+  light.ctxStub._radials.length + ' radial gradients in a frame (the plate must be flat)');
 const verticals = frame0.strokes.filter((s) => s.points[0].x === s.points[1].x);
 const horizontals = frame0.strokes.filter((s) => s.points[0].y === s.points[1].y);
 check('light: the technical grid is drawn',
@@ -492,10 +496,25 @@ check('light: dashes stay short', dashes.every((length) => length < 12),
 // The sweep is a fan of large arcs; the planets are small filled dots. Both exist,
 // and the planets are few — this is an instrument, not a star field.
 const wedges = frame0.fills.filter((f) => f.r > 100);
-const planets = frame0.fills.filter((f) => f.r <= 3.5);
+// The star sits at the centre, so its disc and core are identified by position, not
+// by radius: one of its arcs is small enough to be mistaken for a planet otherwise.
+const starFills = frame0.fills.filter(
+  (f) => f.r <= 100 && Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1
+);
+const planets = frame0.fills.filter(
+  (f) => f.r <= 4.5 && !(Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1)
+);
 check('light: the acquisition sweep is drawn', wedges.length >= 10, wedges.length + ' wedge slices');
 check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6,
   planets.length + ' planets');
+// The reference display is centred on its sun; without one the rings read as a
+// diagram of a system rather than as the system.
+check('light: the orrery has a star at its centre', starFills.length >= 2,
+  starFills.length + ' star arcs');
+const glow = light.ctxStub._radials[0];
+check('light: the star has a halo centred on the orrery',
+  !!glow && Math.abs(glow[0] - 800) < 1 && Math.abs(glow[1] - 500) < 1 && glow[5] > 30,
+  JSON.stringify(glow));
 
 // ...and they are not the same size: a system, not five beads.
 const sizes = [...new Set(planets.map((p) => Math.round(p.r * 10) / 10))];

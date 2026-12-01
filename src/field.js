@@ -213,6 +213,8 @@ function createStarfield(canvas, options) {
     colors.ok = cssVar('--sf-ok', '#D7AB61');
     colors.alert = cssVar('--sf-alert', '#C82337');
     colors.ink = cssVar('--sf-ink', '#1F2732');
+    // The star at the orrery's centre: the reference's --sun-glow.
+    colors.glow = cssVar('--sf-glow', '#FFF5CC');
     colors.line = cssVar('--sf-line-strong', 'rgba(226,232,240,0.2)');
     colors.vignette = cssVar('--sf-vignette', 'rgba(2,4,7,0.62)');
   }
@@ -571,6 +573,9 @@ function createStarfield(canvas, options) {
   var PLANET_PHASES = [0.4, 2.1, 4.0, 1.2, 3.3];
   // Radii in px: a system of different worlds, not five identical beads.
   var PLANET_SIZES = [4.2, 2.2, 3.0, 1.9, 3.6];
+  // The centre star: a disc with a halo, both scaled to the instrument.
+  var STAR_RADIUS_RATIO = 0.026;
+  var STAR_HALO_RATIO = 0.22;
   var PLANET_RINGED = [false, false, true, false, false];
 
   /**
@@ -642,10 +647,13 @@ function createStarfield(canvas, options) {
    * labels. The instrument is a *ground*: it is drawn everywhere and never dodges.
    */
   function orreryCentre() {
-    // Horizontally the pane's centre; vertically the window's, because the chat
-    // surface is as tall as the window even when the transcript is short.
+    // The client measures an explicit centre: the pane's midline horizontally, and
+    // vertically a point in the open band above the composer, because the canvas is
+    // behind the DOM and a centre under a card is a centre nobody sees.
     if (state.frame && state.frame.width > 0) {
-      return { x: state.frame.left + state.frame.width / 2, y: state.height * 0.5 };
+      var x = typeof state.frame.centreX === 'number' ? state.frame.centreX : state.frame.left + state.frame.width / 2;
+      var y = typeof state.frame.centreY === 'number' ? state.frame.centreY : state.height * 0.5;
+      return { x: x, y: y };
     }
     return { x: state.width * 0.5, y: state.height * 0.5 };
   }
@@ -653,6 +661,8 @@ function createStarfield(canvas, options) {
   /** Radius of the outermost ring: the widest instrument that fits the pane. */
   function orreryRadius() {
     if (state.frame && state.frame.width > 0) {
+      // Column-driven: the rings are allowed to cross the content at a whisper, so
+      // the instrument stays large while its centre sits in open space.
       return Math.min(state.frame.width * 0.56, state.height * 0.4);
     }
     return Math.min(state.width, state.height) * 0.38;
@@ -730,6 +740,37 @@ function createStarfield(canvas, options) {
   }
 
   /**
+   * The centre star.
+   *
+   * A brass disc with a warm core and a soft halo. Without it the rings read as a
+   * diagram of a system rather than as the system itself: the reference display is
+   * centred on its sun, and so is this one.
+   * @param centre - orrery centre in CSS px.
+   */
+  function drawStar(centre) {
+    var radius = Math.max(7, Math.min(10, orreryRadius() * STAR_RADIUS_RATIO));
+    var halo = Math.max(40, Math.min(96, orreryRadius() * STAR_HALO_RATIO));
+    var glow = ctx2d.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, halo);
+    glow.addColorStop(0, 'rgba(255, 245, 204, 0.34)');
+    glow.addColorStop(0.45, 'rgba(255, 245, 204, 0.11)');
+    glow.addColorStop(1, 'rgba(255, 245, 204, 0)');
+    ctx2d.fillStyle = glow;
+    ctx2d.fillRect(centre.x - halo, centre.y - halo, halo * 2, halo * 2);
+
+    ctx2d.fillStyle = colors.ok;
+    ctx2d.beginPath();
+    ctx2d.arc(centre.x, centre.y, radius, 0, TAU);
+    ctx2d.fill();
+
+    // A hotter core: at 6px the disc alone is a dot, and the core is what makes it
+    // read as a lit body rather than as one more planet.
+    ctx2d.fillStyle = colors.glow;
+    ctx2d.beginPath();
+    ctx2d.arc(centre.x, centre.y, radius * 0.44, 0, TAU);
+    ctx2d.fill();
+  }
+
+  /**
    * Planets travelling the rings: one per orbit, slow (26–96s per revolution), each
    * a dot in one of the panel's four accents and its own size — a system of
    * different worlds, not five identical beads. The third carries a ring, because
@@ -785,6 +826,7 @@ function createStarfield(canvas, options) {
     var centre = orreryCentre();
     drawSweep(t, centre);
     drawOrbits(centre);
+    drawStar(centre);
     drawPlanets(t, centre);
 
     // 4. the machined corners on top of everything

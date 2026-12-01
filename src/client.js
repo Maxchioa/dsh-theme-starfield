@@ -140,22 +140,56 @@ function boxOf(nodes) {
  */
 function measureFrame() {
   var composer = boxOf(document.querySelectorAll(COMPOSER_SELECTOR));
-  if (composer) return composer;
-  // No composer (a read-only surface, or the first paint): fall back to the raw
-  // prose boxes, never to the merged bands.
-  var prose = [];
-  try {
-    var nodes = document.querySelectorAll(PROSE_SELECTOR);
-    for (var i = 0; i < nodes.length; i += 1) {
-      var r = nodes[i].getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) prose.push({ left: r.left, top: r.top, width: r.width, height: r.height });
-    }
-  } catch (error) {
-    return null;
+  var prose = proseBoxes();
+  var column = composer || (prose.length ? boxOf(prose) : null);
+  if (!column) return null;
+
+  // Vertically the instrument belongs in the open: the canvas is behind the DOM, so
+  // a centre that lands under a card is a centre nobody sees. The gap runs from the
+  // last block of prose to the composer.
+  var floor = composer ? composer.top : window.innerHeight;
+  var contentBottom = 0;
+  for (var i = 0; i < prose.length; i += 1) {
+    var bottom = prose[i].top + prose[i].height;
+    if (bottom <= floor - 4) contentBottom = Math.max(contentBottom, bottom);
   }
-  return boxOf(prose.map(function (rect) {
-    return { getBoundingClientRect: function () { return rect; } };
-  }));
+  var band = floor - contentBottom;
+  var centreY;
+  if (band >= 200) {
+    centreY = contentBottom + band / 2;
+  } else if (composer) {
+    // A dense transcript: sit just above the composer rather than under a card.
+    centreY = Math.max(contentBottom + 40, composer.top - 110);
+  } else {
+    centreY = window.innerHeight / 2;
+  }
+
+  return {
+    left: column.left,
+    top: contentBottom,
+    width: column.width,
+    height: Math.max(1, band),
+    centreX: column.left + column.width / 2,
+    centreY: centreY,
+  };
+}
+
+/** The prose boxes, unmerged: the merged bands carry only their first block's box. */
+function proseBoxes() {
+  var out = [];
+  var nodes;
+  try {
+    nodes = document.querySelectorAll(PROSE_SELECTOR);
+  } catch (error) {
+    return out;
+  }
+  for (var i = 0; i < nodes.length; i += 1) {
+    var r = nodes[i].getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) {
+      out.push({ left: r.left, top: r.top, width: r.width, height: r.height });
+    }
+  }
+  return out;
 }
 
 /**

@@ -174,7 +174,14 @@ Facts established while packaging (all verified in the shipped code):
     the sidebar moves the pane with no resize event at all). Reticles stay on the
     window corners: they are the panel's bezel, the orrery is the instrument on it.
     Rings are dashed at radius/2.6 with a 45 percent duty; planets run 1.9-4.2px,
-    one carrying a ring.
+    one carrying a ring. **There is a star at the centre** (brass disc, hot core,
+    warm halo from --sf-glow = #FFF5CC, the reference's --sun-glow), and its position
+    is measured into the OPEN BAND above the composer: the canvas is behind the DOM,
+    so a centre at the pane's middle is hidden under the transcript's cards - which
+    is exactly what happened first time round. The client sends centreX/centreY
+    (contentBottom..composer.top midpoint, or composer.top - 110 when the band is
+    under 200px) and the engine draws the star, rings and sweep around it; the radius
+    stays column-driven so the rings may cross the content.
     **Two flicker bugs, both fixed and both tested:** the panel used to skip dashes
     and planets inside prose rects, which toggled dozens of them on every scroll -
     it now ignores the rects entirely and stays continuous at alphas below the text
