@@ -354,13 +354,18 @@ function install(ctx) {
       appliedSignature = nextSignature;
       paintDocumentGround();
       controller.setMode(mode);
-      controller.setFrame(measureFrame());
+      // A view with no composer and no prose (the plugins tab, settings) has nothing
+      // to measure. Keep the last box: nulling it would recentre on the window, which
+      // is ~150px left of the pane because the sidebar is opaque.
+      var frame = measureFrame();
+      if (frame) controller.setFrame(frame);
       controller.refresh();
     }, 220);
   }
   paintDocumentGround();
   if (controller && typeof controller.setFrame === 'function') {
-    controller.setFrame(measureFrame());
+    var firstFrame = measureFrame();
+    if (firstFrame) controller.setFrame(firstFrame);
   }
 
   if (typeof MutationObserver === 'function') {

@@ -521,8 +521,10 @@ function createStarfield(canvas, options) {
     // a measurement of the DOM: re-take it here or the instrument keeps the
     // midline of the layout it was last told about.
     if (typeof opts.frame === 'function') {
+      // Only a real measurement replaces the frame: a view with no composer or prose
+      // returns nothing, and forgetting the pane there would recentre on the window.
       var measured = opts.frame();
-      state.frame = measured && measured.width > 0 ? measured : null;
+      if (measured && measured.width > 0) state.frame = measured;
     }
     if (isLight()) {
       // The panel is stateless: grid, reticles and scan are all functions of the

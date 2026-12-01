@@ -311,6 +311,17 @@ if (field && proseNode) {
     after && after.left === 500 && after.width === 760, JSON.stringify(after));
   ok('a scroll does not move the centre either',
     after && after.centreX === 880 && after.centreY === 500, JSON.stringify(after));
+
+  // The plugins tab has no composer and no prose. Measuring nothing must not clear the
+  // pane, or the instrument recentres on the window - ~150px left, behind the sidebar.
+  const original = document.querySelectorAll;
+  document.querySelectorAll = () => [];
+  const pending = timers[timers.length - 1];
+  if (pending && typeof pending.fn === 'function') pending.fn();
+  document.querySelectorAll = original;
+  const kept = field.frame();
+  ok('a view with nothing to measure keeps the pane',
+    kept && kept.left === 500 && kept.width === 760, JSON.stringify(kept));
 }
 
 const allObservations = observers.flatMap((o) => o.observations);

@@ -495,6 +495,13 @@ canvas centre when nothing is measurable. The *reticles* stay on the window's
 corners: they are the bezel marks of the panel, which is the window, while the
 orrery is the instrument on the panel.
 
+**A view with nothing to measure keeps the last pane.** The box comes from the
+composer (or the prose). The plugins and settings views have neither, so a resize there
+measured nothing — and clearing the frame made the engine fall back to the *window*
+centre, roughly 150px left of the pane, behind the sidebar. A missing measurement now
+means "keep what you have", at both ends: the client skips the update and the engine's
+resize path only replaces a frame with a real one.
+
 **The measurement is re-taken whenever the pane moves.** It was measured once and
 kept, so after a window resize the engine knew the new canvas but still the old
 midline — the orrery drifted off centre, which is the bug this paragraph exists

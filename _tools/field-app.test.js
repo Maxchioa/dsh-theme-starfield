@@ -721,6 +721,21 @@ if (typeof resizeDebounce === 'function') resizeDebounce();
 resizedRun.ctxStub._fills.length = 0;
 resizedRun.field.drawAt(6);
 const afterCentre = centreOf(resizedRun.ctxStub._fills.slice());
+// A view with no composer and no prose (the plugins tab) yields nothing to measure;
+// the engine must keep the pane it already had rather than fall back to the window.
+paneBox = null;
+resizedRun.win.emit('resize');
+const afterEmpty = resizedRun.win.timers;
+void afterEmpty;
+const debounce = resizedRun.win.timers[resizedRun.win.timers.length - 1];
+if (typeof debounce === 'function') debounce();
+const keptFrame = resizedRun.field.frame();
+const keptCentre = keptFrame
+  ? (typeof keptFrame.centreX === 'number' ? keptFrame.centreX : keptFrame.left + keptFrame.width / 2)
+  : null;
+check('light: a view with nothing to measure keeps the last pane',
+  keptCentre !== null && Math.abs(keptCentre - (280 + 520 / 2)) < 1, JSON.stringify(keptFrame));
+
 check('light: a resize re-measures the pane',
   afterCentre && Math.abs(afterCentre.x - (280 + 520 / 2)) < 1,
   JSON.stringify(afterCentre) + ' for pane midline ' + (280 + 520 / 2));

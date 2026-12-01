@@ -173,6 +173,11 @@ Facts established while packaging (all verified in the shipped code):
     on screen and the orrery drifted right on every scroll, maximise or drag. The
     composer never scrolls, so it is scroll-invariant by construction; with no
     composer the fallback unions the RAW prose rects, never the merged bands.
+    **A view with nothing to measure keeps the last pane:** the plugins and settings
+    views have no composer and no prose, so a resize there measured nothing - and
+    clearing the frame fell back to the WINDOW centre, ~150px left, behind the
+    sidebar (a reported bug). Both ends now treat "no measurement" as "keep what
+    you have".
     **The frame is re-measured, not cached:** the client passes a frame *provider*,
     which the engine re-reads inside its own resize path, and the client also
     refreshes on window resize and on a ResizeObserver over #root + body (collapsing
