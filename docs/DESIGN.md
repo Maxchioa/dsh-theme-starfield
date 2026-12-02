@@ -534,7 +534,7 @@ All five rings share one weight (navy at 0.12): at 0.035 only the outer ring rea
 all and the instrument looked like a single arc.
 
 **The centre is a star, on a fixed centre.** The rings and the sweep are drawn
-around a solid brass disc with a single hairline rim — 14–26px of radius, roughly 3.5× the largest planet (`--sf-glow`, the reference's
+around a solid pale disc (--sf-glow) with a single brass hairline rim — 14–26px of radius, roughly 3.5× the largest planet (`--sf-glow`, the reference's
 `--sun-glow`). Without it the rings read as a diagram of a system rather than as the
 system itself.
 

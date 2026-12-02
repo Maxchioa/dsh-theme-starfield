@@ -779,16 +779,15 @@ function createStarfield(canvas, options) {
   function drawStar(centre) {
     var radius = Math.max(14, Math.min(26, orreryRadius() * STAR_RADIUS_RATIO));
 
-    // One solid disc: no radial glow and no cream core, both of which read as a lamp
-    // with a thick border once the star grew.
-    ctx2d.fillStyle = colors.ok;
+    // One solid disc in the sun colour, with the brass on the edge instead: the body
+    // reads as pale light and the hairline does the defining, which is closer to the
+    // reference's sun than a brass body was.
+    ctx2d.fillStyle = colors.glow;
     ctx2d.beginPath();
     ctx2d.arc(centre.x, centre.y, radius, 0, TAU);
     ctx2d.fill();
 
-    // A thin rim instead: one hairline of the sun colour on the edge, which is what
-    // gives the disc definition against paper of almost the same value.
-    ctx2d.strokeStyle = colors.glow;
+    ctx2d.strokeStyle = colors.ok;
     ctx2d.lineWidth = 1;
     ctx2d.beginPath();
     ctx2d.arc(centre.x, centre.y, Math.max(1, radius - 0.5), 0, TAU);

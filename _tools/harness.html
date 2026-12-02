@@ -398,6 +398,13 @@ node _tools/boot.test.js</code></pre>
    * `?t=<seconds>` asks the engine to draw that instant directly. Same trick as
    * the boot tab's `?t=`: it renders the real code at a chosen time instead of
    * computing a frame the engine would never produce. */
+  // ?bare=1 hides the mock transcript, so the instrument can be inspected on bare
+  // plate: in this mock its cards sit exactly over the panel's centre.
+  if (params.get('bare') === '1') {
+    var mock = document.querySelector('._Tx_transcript');
+    if (mock) mock.style.visibility = 'hidden';
+  }
+
   if (tab === 'app') {
     var at = params.get('t');
     var field = window.__dshThemeStarfield && window.__dshThemeStarfield.field;

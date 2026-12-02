@@ -193,7 +193,7 @@ Facts established while packaging (all verified in the shipped code):
     counting dashes from the radius keeps the angles even and coarsens the outer rings);
     planets run 2.6-6.0px,
     one carrying a concentric ring. **There is a star at the centre** (14-26px radius, ~3.5x the largest planet, brass disc, hot core,
-    and a single 1px rim from --sf-glow = #FFF5CC, the reference's --sun-glow), and its position
+    and a pale --sf-glow body (#FFF5CC, the reference's --sun-glow), and its position
     sits on a FIXED centre: the pane midline horizontally, mid-height vertically. An
     "open band" placement (between the last prose block and the composer) was tried
     and reverted on two reports - it sits near the composer in a long conversation,
