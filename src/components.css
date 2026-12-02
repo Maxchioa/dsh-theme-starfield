@@ -192,6 +192,12 @@ kbd {
 
 [class*='brandName'] svg {
   color: currentColor;
+  /* The wordmark artwork draws its build chip as a rect filled with currentColor and
+     its letters in --dsw-alias-label-primary-inverted. On the navy plate that rect is
+     cream, and the theme's inverted ink is *also* cream in the light slot - so the
+     letters vanished. Derive both from the plate instead: chip = ink, letters = plate.
+     Works in both slots, because the plate and its ink swap together. */
+  --dsw-alias-label-primary-inverted: var(--sf-bar);
 }
 
 /* The fallback/text brand name (a build without the wordmark artwork). */

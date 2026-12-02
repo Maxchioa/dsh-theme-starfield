@@ -262,6 +262,12 @@ ok('one stylesheet is appended to <head>', head.children.length === 1 && head.ch
 const css = head.children[0] ? head.children[0].textContent : '';
 ok('the stylesheet carries the palette', css.includes('--sf-void'));
 ok('the stylesheet carries the structural rules', css.includes('#sf-field'));
+
+// The wordmark's build chip is a currentColor rect whose letters use
+// --dsw-alias-label-primary-inverted. On the navy plate both resolved to cream in
+// the light slot, so the letters vanished; the plate now derives them itself.
+ok('the plate derives the wordmark badge ink',
+  css.includes('--dsw-alias-label-primary-inverted: var(--sf-bar)'));
 ok('the stylesheet is the built artifact, not a placeholder', css.length > 8000, css.length + ' bytes');
 
 ok('the token layer is registered once', overrides.length === 1, String(overrides.length));
