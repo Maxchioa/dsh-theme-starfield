@@ -455,6 +455,13 @@ check('light: the curves are the five orbits and the ringed planet',
   curves.length === 6 && curves.filter((s) => s.r > 100).length === 5,
   curves.length + ' curved strokes');
 
+// ...and the planet's ring is a plain circle concentric with it: it was a rotated
+// ellipse, which read as a body tilted out of a top-down plot.
+const planetRing = curves.find((s) => s.r < 100);
+check('light: the ringed planet has a concentric ring',
+  !!planetRing && Math.abs(planetRing.points[0].x - planetRing.x) < 8 && planetRing.r < 12,
+  JSON.stringify(planetRing && { x: planetRing.x, r: planetRing.r }));
+
 // The plate is flat: one full-canvas fill in the paper colour. Asserted below,
 // against a single frame - the stub accumulates until it is reset.
 const plate = light.ctxStub._skys[0];

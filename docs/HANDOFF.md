@@ -192,7 +192,7 @@ Facts established while packaging (all verified in the shipped code):
     Rings are dashed at a fixed 5px pitch (5px dash, 5px gap, whatever the radius -
     counting dashes from the radius keeps the angles even and coarsens the outer rings);
     planets run 1.9-4.2px,
-    one carrying a ring. **There is a star at the centre** (brass disc, hot core,
+    one carrying a concentric ring. **There is a star at the centre** (brass disc, hot core,
     warm halo from --sf-glow = #FFF5CC, the reference's --sun-glow), and its position
     sits on a FIXED centre: the pane midline horizontally, mid-height vertically. An
     "open band" placement (between the last prose block and the composer) was tried

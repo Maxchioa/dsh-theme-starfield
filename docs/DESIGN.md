@@ -562,7 +562,7 @@ condition that flattens linear speed: every planet crawled at the same pixel rat
 conveyor belt rather than a system.
 
 **Planets differ.** Sizes run 1.9–4.2px, each in one of the panel\'s four accents
-(never the ink, which read as a hole in the paper), and the third carries a squashed
+(never the ink, which read as a hole in the paper), and the third carries a concentric
 ring — the one detail that makes a 3px dot read as a world rather than a bead.
 
 **The sweep, not a scanline.** A rising band was the first moving part and it read

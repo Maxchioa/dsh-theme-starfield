@@ -803,9 +803,8 @@ function createStarfield(canvas, options) {
   /**
    * Planets travelling the rings: one per orbit, slow (26–96s per revolution), each
    * a dot in one of the panel's four accents and its own size — a system of
-   * different worlds, not five identical beads. The third carries a ring, because
-   * the reference's display does, and because it is the one detail that makes a
-   * dot read as a *planet* at 3px.
+   * different worlds, not five identical beads. The third carries a concentric ring,
+   * which is the one detail that makes a dot read as a *planet* at 3px.
    *
    * No prose test here either: a planet that vanished behind a paragraph and
    * reappeared after a scroll was the other half of the flicker.
@@ -821,13 +820,13 @@ function createStarfield(canvas, options) {
       var y = centre.y + Math.sin(angle) * radius;
       var size = PLANET_SIZES[i % PLANET_SIZES.length];
       if (PLANET_RINGED[i % PLANET_RINGED.length]) {
-        // A flat ellipse, squashed to suggest an orbital plane rather than a halo.
-        ctx2d.strokeStyle = 'rgba(31, 39, 50, 0.34)';
+        // A plain circle. The ring was an ellipse rotated -0.4 rad, which read as a body
+        // tilted out of the plane; this is a top-down plot, so a ring in the plane is a
+        // circle concentric with the planet.
+        ctx2d.strokeStyle = 'rgba(31, 39, 50, 0.38)';
         ctx2d.lineWidth = 1;
         ctx2d.beginPath();
-        ctx2d.ellipse
-          ? ctx2d.ellipse(x, y, size * 2.1, size * 0.8, -0.4, 0, TAU)
-          : ctx2d.arc(x, y, size * 2.1, 0, TAU);
+        ctx2d.arc(x, y, size * 2.2, 0, TAU);
         ctx2d.stroke();
       }
       ctx2d.fillStyle = tones[i % tones.length];
