@@ -586,6 +586,18 @@ check('light: Olivas is the ringed gas giant',
 check('light: the eight moons match the system map',
   bodies.map((b) => b.moons).join(',') === '2,0,1,5',
   bodies.map((b) => b.moons).join(','));
+
+// The INARA record, as data: type, thermal class and gravity per planet, so the drawing
+// cannot drift from the system it claims to plot.
+check('light: the planets carry their INARA types',
+  bodies.map((b) => b.type).join(',') === 'Rock,Rock,Rock,Gas giant',
+  bodies.map((b) => b.type).join(','));
+check('light: the thermal classes are the system map\'s',
+  bodies.map((b) => b.temperature).join(',') === 'Inferno,Temperate,Temperate,Frozen',
+  bodies.map((b) => b.temperature).join(','));
+check('light: gravity follows the record',
+  bodies.map((b) => b.gravity).join(',') === '1.84,0.89,0.91,1.34',
+  bodies.map((b) => b.gravity).join(','));
 check('light: the innermost period is the base period', Math.abs(orbits[0].period - 26) < 1e-6,
   String(orbits[0].period));
 const keplerError = orbits.map((orbit, i) => {

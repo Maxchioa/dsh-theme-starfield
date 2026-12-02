@@ -55,9 +55,10 @@ the standalone boot page [`preview/boot.html`](preview/boot.html).
   readout, red for faults and navy plates — its four accents kept exactly, with the
   ground inverted because the reference has no light slot. One flat fill, a
   whisper-light technical grid, reticle corners, and an **orrery** as the moving
-  part — dashed orbits, a rotating acquisition sweep, a planet of its own size on
-  each ring — centred on the chat pane rather than the window. No
-  stars, no gradient, no lamp; the panel is stateless and redraws on a timer.
+  part: **Alpha Centauri's four planets and eight moons** (Olivas the ringed gas giant),
+  dashed orbits, a rotating acquisition sweep — centred on the chat pane, not the
+  window. No
+  stars, no gradient, no lamp; the panel is stateless and redraws on the frame clock.
 - **No stroke over prose.** Routes and plus-marks are excluded from the live
   transcript, composer and user-bubble rects by a real segment/rect intersection —
   tested *after* projection, every frame, so it holds at every camera pose.

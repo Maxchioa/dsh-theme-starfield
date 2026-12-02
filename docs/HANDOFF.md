@@ -161,7 +161,9 @@ Facts established while packaging (all verified in the shipped code):
     once per 14s, and the system IS ALPHA CENTAURI: Bondar (moons Curbeam, Grissom),
     Gagarin, Jemison (Kurtz) and Olivas - the ringed gas giant, moons Zamka, Voss,
     Hawley, Chawla, Lovell. Four planets, eight moons, from the in-game system map;
-    BODIES in field.js is the data and field.bodies() exposes it. Moon periods are
+    BODIES in field.js is the data and field.bodies() exposes it. BODIES carries type, gravity, thermal class and per-moon type/tone from
+    INARA (inara.cz/starfield/starsystem/8); docs/ALPHA-CENTAURI.md holds the full
+    table. The game system is a single G2 star (Gl 559A), not a triple system. Moon periods are
     6-15s (not Kepler - at ~19px of orbit the honest ratio is invisible); the planets
     follow Kepler (T proportional
     to r^1.5, so linear speed falls as 1/sqrt(r): 26/47/72/100/131s, 32 to 19 px/s).

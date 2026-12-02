@@ -563,7 +563,12 @@ reference does with its own labels.
 | Jemison | Kurtz |
 | **Olivas** (ringed) | Zamka, Voss, Hawley, Chawla, Lovell |
 
-Four orbits, eight moons. Olivas is the gas giant, so it is the largest body and the one
+Four orbits, eight moons.
+
+The full table, and which of its facts drive the drawing, is in
+[ALPHA-CENTAURI.md](ALPHA-CENTAURI.md): type, gravity, thermal class, atmosphere and
+every settlement, from INARA. Note that the game’s Alpha Centauri is a single G2
+star, not the real-life triple system. Olivas is the gas giant, so it is the largest body and the one
 that carries the ring — the ring the orrery already drew for no reason now has one.
 Sizes follow that reading (3.2 / 3.8 / 5.2 / 6.8px), tones stay inside the panel's
 accents (brass, orange, navy, and the grey-blue of the gas giant), and the moons are

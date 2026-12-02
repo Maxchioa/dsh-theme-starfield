@@ -213,6 +213,7 @@ function createStarfield(canvas, options) {
     colors.alert = cssVar('--sf-alert', '#C82337');
     colors.ink = cssVar('--sf-ink', '#1F2732');
     colors.ink2 = cssVar('--sf-ink-2', '#4A5563');
+    colors.ink3 = cssVar('--sf-ink-3', '#6E7885');
     // The star at the orrery's centre: the reference's --sun-glow.
     colors.glow = cssVar('--sf-glow', '#FFF5CC');
     colors.line = cssVar('--sf-line-strong', 'rgba(226,232,240,0.2)');
@@ -582,11 +583,14 @@ function createStarfield(canvas, options) {
   /**
    * The system the orrery plots: Alpha Centauri, as Starfield lays it out.
    *
+   * From INARA (inara.cz/starfield/starsystem/8): a G2 star, four planets, eight moons.
    * Bondar (Curbeam, Grissom), Gagarin, Jemison (Kurtz, and New Atlantis) and Olivas
-   * (Zamka, Voss, Hawley, Chawla, Lovell) - the ringed gas giant, and the largest body
-   * here. Four planets, eight moons; sizes follow that reading of them, tones stay
-   * inside the panel's accents, and the moons are 1.3px so they read as satellites
-   * rather than as more planets.
+   * (Zamka, Voss, Hawley, Chawla, Lovell) - the ringed gas giant and the largest body.
+   *
+   * The numbers drive the drawing: tone follows thermal class (Inferno is the hot
+   * accent, the two Temperate worlds take the garden tones, Frozen takes the grey),
+   * size follows type and gravity, and ice moons are paler than rock ones. The moons
+   * are 1.3px so they read as satellites rather than as more planets.
    *
    * Moon periods are 6-15s: far faster than Kepler would allow for such tight orbits,
    * and deliberately so - at ~19px of orbit a real ratio would be invisible.
@@ -594,23 +598,48 @@ function createStarfield(canvas, options) {
   var BODIES = [
     {
       name: 'Bondar',
-      size: 3.2,
-      tone: 'ok',
-      moons: [{ period: 7.5, phase: 0.6 }, { period: 11.2, phase: 3.4 }],
+      type: 'Rock',
+      gravity: 1.84,
+      temperature: 'Inferno',
+      size: 3.4,
+      tone: 'accent',
+      moons: [
+        { name: 'Curbeam', type: 'Barren', tone: 'ink2', period: 7.5, phase: 0.6 },
+        { name: 'Grissom', type: 'Barren', tone: 'ink2', period: 11.2, phase: 3.4 },
+      ],
     },
-    { name: 'Gagarin', size: 3.8, tone: 'accent', moons: [] },
-    { name: 'Jemison', size: 5.2, tone: 'route', moons: [{ period: 9.4, phase: 1.8 }] },
+    {
+      name: 'Gagarin',
+      type: 'Rock',
+      gravity: 0.89,
+      temperature: 'Temperate',
+      size: 4.2,
+      tone: 'ok',
+      moons: [],
+    },
+    {
+      name: 'Jemison',
+      type: 'Rock',
+      gravity: 0.91,
+      temperature: 'Temperate',
+      size: 5.2,
+      tone: 'route',
+      moons: [{ name: 'Kurtz', type: 'Barren', tone: 'ink2', period: 9.4, phase: 1.8 }],
+    },
     {
       name: 'Olivas',
+      type: 'Gas giant',
+      gravity: 1.34,
+      temperature: 'Frozen',
       size: 6.8,
       tone: 'ink2',
       ringed: true,
       moons: [
-        { period: 6.2, phase: 0.3 },
-        { period: 8.1, phase: 2.2 },
-        { period: 10.4, phase: 4.1 },
-        { period: 12.6, phase: 1.1 },
-        { period: 15.0, phase: 5.2 },
+        { name: 'Zamka', type: 'Rock', tone: 'ink2', period: 6.2, phase: 0.3 },
+        { name: 'Voss', type: 'Rock', tone: 'ink2', period: 8.1, phase: 2.2 },
+        { name: 'Hawley', type: 'Rock', tone: 'ink2', period: 10.4, phase: 4.1 },
+        { name: 'Chawla', type: 'Ice', tone: 'ink3', period: 12.6, phase: 1.1 },
+        { name: 'Lovell', type: 'Ice', tone: 'ink3', period: 15.0, phase: 5.2 },
       ],
     },
   ];
@@ -868,7 +897,7 @@ function createStarfield(canvas, options) {
       for (var m = 0; m < body.moons.length; m += 1) {
         var moon = body.moons[m];
         var moonAngle = (t / moon.period) * TAU + moon.phase;
-        ctx2d.fillStyle = colors.ink2;
+        ctx2d.fillStyle = colors[moon.tone];
         ctx2d.beginPath();
         ctx2d.arc(
           x + Math.cos(moonAngle) * moonOrbit,
@@ -1298,6 +1327,9 @@ function createStarfield(canvas, options) {
       return BODIES.map(function (body) {
         return {
           name: body.name,
+          type: body.type,
+          gravity: body.gravity,
+          temperature: body.temperature,
           size: body.size,
           ringed: !!body.ringed,
           moons: body.moons.length,
