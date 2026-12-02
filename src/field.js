@@ -212,6 +212,7 @@ function createStarfield(canvas, options) {
     colors.ok = cssVar('--sf-ok', '#D7AB61');
     colors.alert = cssVar('--sf-alert', '#C82337');
     colors.ink = cssVar('--sf-ink', '#1F2732');
+    colors.ink2 = cssVar('--sf-ink-2', '#4A5563');
     // The star at the orrery's centre: the reference's --sun-glow.
     colors.glow = cssVar('--sf-glow', '#FFF5CC');
     colors.line = cssVar('--sf-line-strong', 'rgba(226,232,240,0.2)');
@@ -570,18 +571,54 @@ function createStarfield(canvas, options) {
   var DASH_GAP_PX = 5;
 
   /** The orrery: ring count, sweep period and spread, planet periods. */
-  var ORBIT_COUNT = 5;
+  var ORBIT_COUNT = 4;
   var SWEEP_PERIOD = 14; // seconds per revolution
   var SWEEP_SPREAD = 0.46; // radians in the wedge
   var SWEEP_SLICES = 26;
   /** Period of the innermost planet, seconds. The rest follow Kepler. */
   var INNER_PERIOD = 26;
-  var PLANET_PHASES = [0.4, 2.1, 4.0, 1.2, 3.3];
-  // Radii in px: a system of different worlds, not five identical beads.
-  var PLANET_SIZES = [6.0, 3.2, 4.4, 2.6, 5.0];
-  // The centre star: a disc with a halo, both scaled to the instrument.
+  var PLANET_PHASES = [0.4, 2.1, 4.0, 1.2];
+
+  /**
+   * The system the orrery plots: Alpha Centauri, as Starfield lays it out.
+   *
+   * Bondar (Curbeam, Grissom), Gagarin, Jemison (Kurtz, and New Atlantis) and Olivas
+   * (Zamka, Voss, Hawley, Chawla, Lovell) - the ringed gas giant, and the largest body
+   * here. Four planets, eight moons; sizes follow that reading of them, tones stay
+   * inside the panel's accents, and the moons are 1.3px so they read as satellites
+   * rather than as more planets.
+   *
+   * Moon periods are 6-15s: far faster than Kepler would allow for such tight orbits,
+   * and deliberately so - at ~19px of orbit a real ratio would be invisible.
+   */
+  var BODIES = [
+    {
+      name: 'Bondar',
+      size: 3.2,
+      tone: 'ok',
+      moons: [{ period: 7.5, phase: 0.6 }, { period: 11.2, phase: 3.4 }],
+    },
+    { name: 'Gagarin', size: 3.8, tone: 'accent', moons: [] },
+    { name: 'Jemison', size: 5.2, tone: 'route', moons: [{ period: 9.4, phase: 1.8 }] },
+    {
+      name: 'Olivas',
+      size: 6.8,
+      tone: 'ink2',
+      ringed: true,
+      moons: [
+        { period: 6.2, phase: 0.3 },
+        { period: 8.1, phase: 2.2 },
+        { period: 10.4, phase: 4.1 },
+        { period: 12.6, phase: 1.1 },
+        { period: 15.0, phase: 5.2 },
+      ],
+    },
+  ];
+
+  /** Moon radius in CSS px. */
+  var MOON_RADIUS = 1.3;
+  /** The centre star's radius, as a fraction of the orrery radius. */
   var STAR_RADIUS_RATIO = 0.055;
-  var PLANET_RINGED = [false, false, true, false, false];
 
   /**
    * The engraved technical grid, anchored on the orrery's centre.
@@ -804,29 +841,44 @@ function createStarfield(canvas, options) {
    * reappeared after a scroll was the other half of the flicker.
    */
   function drawPlanets(t, centre) {
-    // The panel's four accents, cycling: never the ink, which read as a hole in the
-    // paper rather than as a world.
-    var tones = [colors.accent, colors.route, colors.ok, colors.alert];
-    for (var i = 0; i < ORBIT_COUNT; i += 1) {
+    ctx2d.lineWidth = 1;
+    for (var i = 0; i < BODIES.length; i += 1) {
+      var body = BODIES[i];
       var angle = (t / planetPeriod(i)) * TAU + PLANET_PHASES[i];
       var radius = orbitRadius(i);
       var x = centre.x + Math.cos(angle) * radius;
       var y = centre.y + Math.sin(angle) * radius;
-      var size = PLANET_SIZES[i % PLANET_SIZES.length];
-      if (PLANET_RINGED[i % PLANET_RINGED.length]) {
-        // A plain circle. The ring was an ellipse rotated -0.4 rad, which read as a body
-        // tilted out of the plane; this is a top-down plot, so a ring in the plane is a
-        // circle concentric with the planet.
+
+      if (body.ringed) {
+        // Olivas: a plain circle, concentric with the planet - a ring in a top-down
+        // plot is a circle, not a tilted ellipse.
         ctx2d.strokeStyle = 'rgba(31, 39, 50, 0.38)';
-        ctx2d.lineWidth = 1;
         ctx2d.beginPath();
-        ctx2d.arc(x, y, size * 2.2, 0, TAU);
+        ctx2d.arc(x, y, body.size * 2.2, 0, TAU);
         ctx2d.stroke();
       }
-      ctx2d.fillStyle = tones[i % tones.length];
+
+      ctx2d.fillStyle = colors[body.tone];
       ctx2d.beginPath();
-      ctx2d.arc(x, y, size, 0, TAU);
+      ctx2d.arc(x, y, body.size, 0, TAU);
       ctx2d.fill();
+
+      // The moons: outside the ring, on short orbits of their own.
+      var moonOrbit = body.size * 2.9;
+      for (var m = 0; m < body.moons.length; m += 1) {
+        var moon = body.moons[m];
+        var moonAngle = (t / moon.period) * TAU + moon.phase;
+        ctx2d.fillStyle = colors.ink2;
+        ctx2d.beginPath();
+        ctx2d.arc(
+          x + Math.cos(moonAngle) * moonOrbit,
+          y + Math.sin(moonAngle) * moonOrbit,
+          MOON_RADIUS,
+          0,
+          TAU
+        );
+        ctx2d.fill();
+      }
     }
   }
 
@@ -1240,6 +1292,17 @@ function createStarfield(canvas, options) {
       var changed = JSON.stringify(state.frame) !== JSON.stringify(next);
       state.frame = next;
       if (changed && isLight()) draw(nowSeconds(), true);
+    },
+    /** The plotted system - names, sizes, moons - for the tests and for reference. */
+    bodies: function () {
+      return BODIES.map(function (body) {
+        return {
+          name: body.name,
+          size: body.size,
+          ringed: !!body.ringed,
+          moons: body.moons.length,
+        };
+      });
     },
     /** The frame the panel is currently centred on; null before it is measured. */
     frame: function () {

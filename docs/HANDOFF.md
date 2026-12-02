@@ -158,7 +158,12 @@ Facts established while packaging (all verified in the shipped code):
     through the star on both axes and those two rules are drawn as the origin axes at
     0.17 (laid out from the canvas corner it read as wallpaper) + orange reticle corners + an ORRERY: five dashed
     orbit rings, a 26-slice acquisition sweep with a hairline leading edge rotating
-    once per 14s, and a planet per ring whose period follows Kepler (T proportional
+    once per 14s, and the system IS ALPHA CENTAURI: Bondar (moons Curbeam, Grissom),
+    Gagarin, Jemison (Kurtz) and Olivas - the ringed gas giant, moons Zamka, Voss,
+    Hawley, Chawla, Lovell. Four planets, eight moons, from the in-game system map;
+    BODIES in field.js is the data and field.bodies() exposes it. Moon periods are
+    6-15s (not Kepler - at ~19px of orbit the honest ratio is invisible); the planets
+    follow Kepler (T proportional
     to r^1.5, so linear speed falls as 1/sqrt(r): 26/47/72/100/131s, 32 to 19 px/s).
     The literal period list this replaced was nearly proportional to the radii, which
     made every planet crawl at the same pixel speed. **The orrery is centred

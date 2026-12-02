@@ -451,8 +451,8 @@ check('light: the panel is painted', light && light.ctxStub._skys.length >= 1);
 // The panel is a chart, not a star field: the only curve stroked is the ringed
 // planet's ring, and it is tiny.
 const curves = light.ctxStub._strokes.filter((s) => s.kind !== 'line');
-check('light: the curves are five orbits, the planet ring and the star rim',
-  curves.length === 7 && curves.filter((s) => s.r > 100).length === 5,
+check('light: the curves are four orbits, the planet ring and the star rim',
+  curves.length === 6 && curves.filter((s) => s.r > 100).length === 4,
   curves.length + ' curved strokes');
 
 
@@ -516,12 +516,12 @@ const corners = frame0.strokes.filter((s) => {
 check('light: reticle corners are cut into the panel', corners.length >= 8,
   corners.length + ' corner segments');
 
-// The orbits are five dashed arcs. The pitch is the dash *pattern*, not a count:
+// The orbits are four dashed arcs. The pitch is the dash *pattern*, not a count:
 // canvas measures it along the path, so it is identical on every ring whatever its
 // radius - which is what the per-dash loop used to emulate with trigonometry, at ~800
 // draw calls a frame.
 const ringArcs = frame0.strokes.filter((s) => s.kind === 'arc' && s.r > 100);
-check('light: the orbits are stroked as five dashed arcs', ringArcs.length === 5,
+check('light: the orbits are stroked as four dashed arcs', ringArcs.length === 4,
   String(ringArcs.length));
 check('light: every orbit is dashed at 5px on, 5px off',
   light.ctxStub._dashes.some((p) => p.length === 2 && p[0] === 5 && p[1] === 5),
@@ -536,11 +536,15 @@ const starFills = frame0.fills.filter(
   (f) => f.r <= 100 && Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1
 );
 const planets = frame0.fills.filter(
-  (f) => f.r <= 8 && !(Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1)
+  (f) => f.r >= 2.5 && f.r <= 8 && !(Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1)
 );
 check('light: the acquisition sweep is drawn', wedges.length >= 10, wedges.length + ' wedge slices');
-check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6,
-  planets.length + ' planets');
+check('light: the planets are drawn', planets.length === 4, planets.length + ' planets');
+
+// Eight moons, 1.3px: Alpha Centauri's - Bondar 2, Jemison 1, Olivas 5. They are drawn
+// on short orbits around their planet, so they are the small fills.
+const moons = frame0.fills.filter((f) => f.r < 2);
+check('light: the moons are drawn', moons.length === 8, moons.length + ' moons');
 
 // ...and the planet's ring is a plain circle centred on its own planet: it was a
 // rotated ellipse, which read as a body tilted out of a top-down plot.
@@ -567,8 +571,21 @@ check('light: the star is visibly larger than any planet',
 // worlds hurry and the outer ones drift. The literal periods this replaced were
 // almost proportional to the radii, which made every planet crawl at the same speed.
 const orbits = light.field.planets();
-check('light: the engine exposes the orbits for this test', orbits.length === 5,
+check('light: the engine exposes the orbits for this test', orbits.length === 4,
   String(orbits.length));
+
+// The system is Alpha Centauri, and the data is the game's: four planets in orbital
+// order, Olivas the only ringed one, and eight moons across them.
+const bodies = light.field.bodies();
+check('light: the orrery plots Alpha Centauri',
+  bodies.map((b) => b.name).join(',') === 'Bondar,Gagarin,Jemison,Olivas',
+  bodies.map((b) => b.name).join(','));
+check('light: Olivas is the ringed gas giant',
+  bodies[3] && bodies[3].ringed && bodies.filter((b) => b.ringed).length === 1,
+  JSON.stringify(bodies.map((b) => b.ringed)));
+check('light: the eight moons match the system map',
+  bodies.map((b) => b.moons).join(',') === '2,0,1,5',
+  bodies.map((b) => b.moons).join(','));
 check('light: the innermost period is the base period', Math.abs(orbits[0].period - 26) < 1e-6,
   String(orbits[0].period));
 const keplerError = orbits.map((orbit, i) => {
@@ -634,7 +651,7 @@ check('light: the sweep rotates', JSON.stringify(anglesAt(frame0.fills)) !== JSO
   'the sweep sits at the same angle at both moments');
 
 // The planets travel their rings, and stay on them.
-const planetAt = (fills) => fills.filter((f) => f.r <= 8 && f.r > 2);
+const planetAt = (fills) => fills.filter((f) => f.r >= 2.5 && f.r <= 8);
 const movedPlanets = planetAt(later.fills).filter((p, i) => {
   const then = planetAt(frame0.fills)[i];
   return !then || Math.hypot(p.x - then.x, p.y - then.y) > 1;

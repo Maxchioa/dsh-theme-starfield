@@ -553,6 +553,26 @@ transparent — only cards are opaque — so the sun shows through the text and 
 occluded only when a card happens to sit exactly on the midline, which is what the
 reference does with its own labels.
 
+**The orrery plots Alpha Centauri.** Not five anonymous bodies: the system as
+*Starfield* lays it out, from the in-game system map and its wiki diagram —
+
+| planet | moons |
+| --- | --- |
+| Bondar | Curbeam, Grissom |
+| Gagarin | — |
+| Jemison | Kurtz |
+| **Olivas** (ringed) | Zamka, Voss, Hawley, Chawla, Lovell |
+
+Four orbits, eight moons. Olivas is the gas giant, so it is the largest body and the one
+that carries the ring — the ring the orrery already drew for no reason now has one.
+Sizes follow that reading (3.2 / 3.8 / 5.2 / 6.8px), tones stay inside the panel's
+accents (brass, orange, navy, and the grey-blue of the gas giant), and the moons are
+1.3px dots on short sub-orbits outside their planet's ring.
+
+Moon periods are 6–15s, which is not Kepler — at ~19px of orbit the honest ratio would
+be invisible. The planets keep Kepler, because there the spread of orbit radii is wide
+enough for it to read.
+
 **The planets obey Kepler.** Periods are not a list: `planetPeriod()` derives them
 from `T ∝ r^1.5`, so linear speed falls as `1/√r`. With the innermost at 26s the five
 run 26 / 47 / 72 / 100 / 131s, and their speeds 32 / 26 / 23 / 20 / 19 px/s — a 1.7×
