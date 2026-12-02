@@ -581,7 +581,6 @@ function createStarfield(canvas, options) {
   var PLANET_SIZES = [6.0, 3.2, 4.4, 2.6, 5.0];
   // The centre star: a disc with a halo, both scaled to the instrument.
   var STAR_RADIUS_RATIO = 0.055;
-  var STAR_HALO_RATIO = 0.26;
   var PLANET_RINGED = [false, false, true, false, false];
 
   /**
@@ -779,25 +778,21 @@ function createStarfield(canvas, options) {
    */
   function drawStar(centre) {
     var radius = Math.max(14, Math.min(26, orreryRadius() * STAR_RADIUS_RATIO));
-    var halo = Math.max(56, Math.min(120, orreryRadius() * STAR_HALO_RATIO));
-    var glow = ctx2d.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, halo);
-    glow.addColorStop(0, 'rgba(255, 245, 204, 0.34)');
-    glow.addColorStop(0.45, 'rgba(255, 245, 204, 0.11)');
-    glow.addColorStop(1, 'rgba(255, 245, 204, 0)');
-    ctx2d.fillStyle = glow;
-    ctx2d.fillRect(centre.x - halo, centre.y - halo, halo * 2, halo * 2);
 
+    // One solid disc: no radial glow and no cream core, both of which read as a lamp
+    // with a thick border once the star grew.
     ctx2d.fillStyle = colors.ok;
     ctx2d.beginPath();
     ctx2d.arc(centre.x, centre.y, radius, 0, TAU);
     ctx2d.fill();
 
-    // A hotter core: at 6px the disc alone is a dot, and the core is what makes it
-    // read as a lit body rather than as one more planet.
-    ctx2d.fillStyle = colors.glow;
+    // A thin rim instead: one hairline of the sun colour on the edge, which is what
+    // gives the disc definition against paper of almost the same value.
+    ctx2d.strokeStyle = colors.glow;
+    ctx2d.lineWidth = 1;
     ctx2d.beginPath();
-    ctx2d.arc(centre.x, centre.y, radius * 0.44, 0, TAU);
-    ctx2d.fill();
+    ctx2d.arc(centre.x, centre.y, Math.max(1, radius - 0.5), 0, TAU);
+    ctx2d.stroke();
   }
 
   /**

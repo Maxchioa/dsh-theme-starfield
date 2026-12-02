@@ -451,8 +451,8 @@ check('light: the panel is painted', light && light.ctxStub._skys.length >= 1);
 // The panel is a chart, not a star field: the only curve stroked is the ringed
 // planet's ring, and it is tiny.
 const curves = light.ctxStub._strokes.filter((s) => s.kind !== 'line');
-check('light: the curves are the five orbits and the ringed planet',
-  curves.length === 6 && curves.filter((s) => s.r > 100).length === 5,
+check('light: the curves are five orbits, the planet ring and the star rim',
+  curves.length === 7 && curves.filter((s) => s.r > 100).length === 5,
   curves.length + ' curved strokes');
 
 
@@ -478,9 +478,9 @@ function panelFrame(moment) {
 }
 
 const frame0 = panelFrame(0);
-// The only radial gradient on a frame is the star's halo: the plate itself never has
-// one, which is what keeps the text on a flat ground.
-check('light: the plate is a single flat fill', light.ctxStub._radials.length === 1,
+// No radial gradient at all: the plate is flat and the star's glow is gone, replaced by
+// a hairline rim.
+check('light: the plate is a single flat fill', light.ctxStub._radials.length === 0,
   light.ctxStub._radials.length + ' radial gradients in a frame (the plate must be flat)');
 const verticals = frame0.strokes.filter((s) => s.points[0].x === s.points[1].x);
 const horizontals = frame0.strokes.filter((s) => s.points[0].y === s.points[1].y);
@@ -544,7 +544,7 @@ check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6
 
 // ...and the planet's ring is a plain circle centred on its own planet: it was a
 // rotated ellipse, which read as a body tilted out of a top-down plot.
-const planetRing = frame0.strokes.find((s) => s.kind === 'arc' && s.r < 100);
+const planetRing = frame0.strokes.find((s) => s.kind === 'arc' && s.r < 15);
 const ringedPlanet = planetRing
   ? frame0.fills.find((f) => Math.abs(f.x - planetRing.x) < 0.5 && Math.abs(f.y - planetRing.y) < 0.5)
   : null;
@@ -586,12 +586,15 @@ check('light: the planets do not share one absolute speed', speedSpread > 1.5,
 
 // The reference display is centred on its sun; without one the rings read as a
 // diagram of a system rather than as the system.
-check('light: the orrery has a star at its centre', starFills.length >= 2,
+check('light: the orrery has a star at its centre', starFills.length >= 1,
   starFills.length + ' star arcs');
-const glow = light.ctxStub._radials[0];
-check('light: the star has a halo centred on the orrery',
-  !!glow && Math.abs(glow[0] - 800) < 1 && Math.abs(glow[1] - 500) < 1 && glow[5] > 30,
-  JSON.stringify(glow));
+// A hairline rim, not a glow: one stroke on the disc's edge, 14-26px out.
+const starRim = frame0.strokes.find(
+  (s) => s.kind === 'arc' && Math.abs(s.x - 800) < 1 && Math.abs(s.y - 500) < 1 && s.r > 12 && s.r <= 28
+);
+check('light: the star has a thin rim rather than a glow',
+  !!starRim && starRim.r >= 12 && starRim.r <= 28,
+  JSON.stringify(starRim && { r: starRim.r }));
 
 // ...and they are not the same size: a system, not five beads.
 const sizes = [...new Set(planets.map((p) => Math.round(p.r * 10) / 10))];
