@@ -455,12 +455,6 @@ check('light: the curves are the five orbits and the ringed planet',
   curves.length === 6 && curves.filter((s) => s.r > 100).length === 5,
   curves.length + ' curved strokes');
 
-// ...and the planet's ring is a plain circle concentric with it: it was a rotated
-// ellipse, which read as a body tilted out of a top-down plot.
-const planetRing = curves.find((s) => s.r < 100);
-check('light: the ringed planet has a concentric ring',
-  !!planetRing && Math.abs(planetRing.points[0].x - planetRing.x) < 8 && planetRing.r < 12,
-  JSON.stringify(planetRing && { x: planetRing.x, r: planetRing.r }));
 
 // The plate is flat: one full-canvas fill in the paper colour. Asserted below,
 // against a single frame - the stub accumulates until it is reset.
@@ -542,11 +536,33 @@ const starFills = frame0.fills.filter(
   (f) => f.r <= 100 && Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1
 );
 const planets = frame0.fills.filter(
-  (f) => f.r <= 4.5 && !(Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1)
+  (f) => f.r <= 8 && !(Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1)
 );
 check('light: the acquisition sweep is drawn', wedges.length >= 10, wedges.length + ' wedge slices');
 check('light: the planets are drawn', planets.length >= 1 && planets.length <= 6,
   planets.length + ' planets');
+
+// ...and the planet's ring is a plain circle centred on its own planet: it was a
+// rotated ellipse, which read as a body tilted out of a top-down plot.
+const planetRing = frame0.strokes.find((s) => s.kind === 'arc' && s.r < 100);
+const ringedPlanet = planetRing
+  ? frame0.fills.find((f) => Math.abs(f.x - planetRing.x) < 0.5 && Math.abs(f.y - planetRing.y) < 0.5)
+  : null;
+check('light: the ringed planet has a concentric ring',
+  !!planetRing && !!ringedPlanet && planetRing.r > 4 && planetRing.r < 16,
+  JSON.stringify(planetRing && { x: planetRing.x, r: planetRing.r }));
+
+// The star must read as the larger body: it is the one thing that gives the instrument
+// a scale. Asserted as a ratio, so the sizes can be retuned but not flattened.
+const starFills0 = frame0.fills.filter(
+  (f) => Math.abs(f.x - 800) < 1 && Math.abs(f.y - 500) < 1 && f.r < 100
+);
+const starRadiusPx = starFills0.length ? Math.max(...starFills0.map((f) => f.r)) : 0;
+const biggestPlanetPx = planets.length ? Math.max(...planets.map((f) => f.r)) : 1;
+check('light: the star is visibly larger than any planet',
+  starRadiusPx > biggestPlanetPx * 2.5,
+  'star ' + starRadiusPx.toFixed(1) + 'px vs planet ' + biggestPlanetPx.toFixed(1) + 'px');
+
 // Periods follow Kepler's third law, so linear speed falls as 1/sqrt(r): the inner
 // worlds hurry and the outer ones drift. The literal periods this replaced were
 // almost proportional to the radii, which made every planet crawl at the same speed.
@@ -615,7 +631,7 @@ check('light: the sweep rotates', JSON.stringify(anglesAt(frame0.fills)) !== JSO
   'the sweep sits at the same angle at both moments');
 
 // The planets travel their rings, and stay on them.
-const planetAt = (fills) => fills.filter((f) => f.r <= 3.5);
+const planetAt = (fills) => fills.filter((f) => f.r <= 8 && f.r > 2);
 const movedPlanets = planetAt(later.fills).filter((p, i) => {
   const then = planetAt(frame0.fills)[i];
   return !then || Math.hypot(p.x - then.x, p.y - then.y) > 1;

@@ -534,7 +534,7 @@ All five rings share one weight (navy at 0.12): at 0.035 only the outer ring rea
 all and the instrument looked like a single arc.
 
 **The centre is a star, on a fixed centre.** The rings and the sweep are drawn
-around a brass disc with a hot core and a warm halo (`--sf-glow`, the reference's
+around a brass disc with a hot core and a warm halo — 14–26px of radius, roughly 3.5× the largest planet (`--sf-glow`, the reference's
 `--sun-glow`). Without it the rings read as a diagram of a system rather than as the
 system itself.
 
@@ -561,7 +561,7 @@ calm" and happened to be nearly proportional to the radii, which is exactly the
 condition that flattens linear speed: every planet crawled at the same pixel rate, a
 conveyor belt rather than a system.
 
-**Planets differ.** Sizes run 1.9–4.2px, each in one of the panel\'s four accents
+**Planets differ, and are sized against the star.** Radii run 2.6–6.0px, each in one of the panel\'s four accents
 (never the ink, which read as a hole in the paper), and the third carries a concentric
 ring — the one detail that makes a 3px dot read as a world rather than a bead.
 

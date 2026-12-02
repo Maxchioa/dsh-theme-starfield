@@ -578,10 +578,10 @@ function createStarfield(canvas, options) {
   var INNER_PERIOD = 26;
   var PLANET_PHASES = [0.4, 2.1, 4.0, 1.2, 3.3];
   // Radii in px: a system of different worlds, not five identical beads.
-  var PLANET_SIZES = [4.2, 2.2, 3.0, 1.9, 3.6];
+  var PLANET_SIZES = [6.0, 3.2, 4.4, 2.6, 5.0];
   // The centre star: a disc with a halo, both scaled to the instrument.
-  var STAR_RADIUS_RATIO = 0.026;
-  var STAR_HALO_RATIO = 0.22;
+  var STAR_RADIUS_RATIO = 0.055;
+  var STAR_HALO_RATIO = 0.26;
   var PLANET_RINGED = [false, false, true, false, false];
 
   /**
@@ -778,8 +778,8 @@ function createStarfield(canvas, options) {
    * @param centre - orrery centre in CSS px.
    */
   function drawStar(centre) {
-    var radius = Math.max(7, Math.min(10, orreryRadius() * STAR_RADIUS_RATIO));
-    var halo = Math.max(40, Math.min(96, orreryRadius() * STAR_HALO_RATIO));
+    var radius = Math.max(14, Math.min(26, orreryRadius() * STAR_RADIUS_RATIO));
+    var halo = Math.max(56, Math.min(120, orreryRadius() * STAR_HALO_RATIO));
     var glow = ctx2d.createRadialGradient(centre.x, centre.y, 0, centre.x, centre.y, halo);
     glow.addColorStop(0, 'rgba(255, 245, 204, 0.34)');
     glow.addColorStop(0.45, 'rgba(255, 245, 204, 0.11)');
