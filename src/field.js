@@ -221,6 +221,10 @@ function createStarfield(canvas, options) {
     colors.planetIce = cssVar('--sf-planet-ice', '#00A6D2');
     // The star at the orrery's centre: the reference's --sun-glow.
     colors.glow = cssVar('--sf-glow', '#FFF5CC');
+    // The star wears the livery: the logo's orange with a chalk rim. It is the one
+    // constant mark on the panel, so it carries the identity rather than a planet tone.
+    colors.starBody = cssVar('--sf-livery-3', '#E56335');
+    colors.starRim = cssVar('--sf-livery-5', '#F4F5F7');
     colors.line = cssVar('--sf-line-strong', 'rgba(226,232,240,0.2)');
     colors.vignette = cssVar('--sf-vignette', 'rgba(2,4,7,0.62)');
   }
@@ -851,15 +855,13 @@ function createStarfield(canvas, options) {
   function drawStar(centre) {
     var radius = Math.max(14, Math.min(26, orreryRadius() * STAR_RADIUS_RATIO));
 
-    // One solid disc in the sun colour, with the brass on the edge instead: the body
-    // reads as pale light and the hairline does the defining, which is closer to the
-    // reference's sun than a brass body was.
-    ctx2d.fillStyle = colors.glow;
+    // One solid disc in the livery orange, with a chalk hairline on the edge.
+    ctx2d.fillStyle = colors.starBody;
     ctx2d.beginPath();
     ctx2d.arc(centre.x, centre.y, radius, 0, TAU);
     ctx2d.fill();
 
-    ctx2d.strokeStyle = colors.ok;
+    ctx2d.strokeStyle = colors.starRim;
     ctx2d.lineWidth = 1;
     ctx2d.beginPath();
     ctx2d.arc(centre.x, centre.y, Math.max(1, radius - 0.5), 0, TAU);

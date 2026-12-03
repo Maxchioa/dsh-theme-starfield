@@ -533,8 +533,15 @@ A pixel rhythm is what the reference reads as — the same dotted line at every 
 All five rings share one weight (navy at 0.12): at 0.035 only the outer ring read at
 all and the instrument looked like a single arc.
 
+The star is the one constant mark on the panel, so it wears the **livery** — the five
+colours of the brand plate — rather than a planet tone: an orange body with a chalk
+hairline. A pale body was tried first and read as a light rather than as the system`s
+centre; the livery orange is unmistakable at 14–26px and does not collide with any of
+the four worlds.
+
 **The centre is a star, on a fixed centre.** The rings and the sweep are drawn
-around a solid pale disc (--sf-glow) with a single brass hairline rim — 14–26px of radius, roughly 3.5× the largest planet (`--sf-glow`, the reference's
+around a solid disc in the livery orange (`--sf-livery-3`, #E56335) with a single
+chalk hairline rim (`--sf-livery-5`, #F4F5F7) — 14–26px of radius, roughly 3.5× the largest planet (`--sf-glow`, the reference's
 `--sun-glow`). Without it the rings read as a diagram of a system rather than as the
 system itself.
 
