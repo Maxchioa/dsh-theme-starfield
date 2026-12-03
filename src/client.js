@@ -194,19 +194,24 @@ function measureFrame() {
   // transcript (the plugins and automation tabs) means nothing to measure the top
   // against, so a nominal header inset stands in.
   var HEADER_INSET = 56;
-  var contentBottom = composer ? composer.top : window.innerHeight;
-  var contentTop = HEADER_INSET;
+  // The plate runs from the first real prose block - below the tab row - to the pane's
+  // bottom edge. The composer is a centred card, narrower than the pane, so the bottom
+  // corners are clear even though it sits there.
+  var contentBottom = window.innerHeight;
+  var contentTop = -1;
   for (var p = 0; p < prose.length; p += 1) {
     // The composer's own stack is in PROSE_SELECTOR and spans the whole column, so a box
-    // that reaches the composer is chrome, not prose.
-    if (prose[p].top + prose[p].height > contentBottom) continue;
-    if (prose[p].top < contentTop) contentTop = prose[p].top;
+    // that reaches the bottom of the pane is chrome, not prose.
+    if (prose[p].top + prose[p].height > contentBottom - 40) continue;
+    if (contentTop < 0 || prose[p].top < contentTop) contentTop = prose[p].top;
   }
+  // Nothing measurable (plugins, automation): a nominal header inset keeps the reticles
+  // clear of the tab row.
+  if (contentTop <= 0) contentTop = HEADER_INSET;
   if (!(contentBottom > contentTop + 80)) {
     contentTop = HEADER_INSET;
-    contentBottom = window.innerHeight - 24;
+    contentBottom = window.innerHeight;
   }
-  if (!(contentTop > 0)) contentTop = HEADER_INSET;
 
   var framed = frameFrom(column);
   framed.top = contentTop;

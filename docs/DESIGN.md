@@ -492,7 +492,7 @@ With no composer (a read-only surface, or the very first paint) the fallback uni
 the *raw* prose rects, never the merged bands. The engine centres on that box's
 midline and sizes to `0.56 × width`, capped at `0.40 × height`, falling back to the
 canvas centre when nothing is measurable. The *reticles* frame the **plate**, not the window: the frame carries the visible box
-— the pane's left and width, from below the tab header to the composer's top — and
+— the pane's left and width, from below the tab row to the pane's bottom edge's top — and
 the four corners are cut 16px inside it. They used to sit on the window's corners,
 where three of them were covered (sidebar on the left, header on top, composer along
 the bottom), so only the bottom-right one ever showed.

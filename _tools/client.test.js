@@ -309,7 +309,7 @@ ok('the pane is measured from the composer', frame && frame.left === 500 && fram
 // header, above the composer. Without it they sat on the window's corners and three were
 // covered.
 ok('the frame carries the plate extent',
-  frame && frame.top === 56 && frame.height > 100, JSON.stringify(frame));
+  frame && frame.top === 120 && frame.height === 880, JSON.stringify(frame));
 
 ok('the centre is the pane midline and mid-height',
   frame && frame.centreX === 880 && frame.centreY === 500, JSON.stringify(frame));
