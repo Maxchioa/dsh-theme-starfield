@@ -226,5 +226,20 @@ if (fs.existsSync(components)) {
 }
 
 /* -------------------------------------------------------------------- result */
+// The orrery's worlds are NASA Web Design System colours, one per classification:
+// Inferno hot red, Temperate-with-safe-water ocean blue, Temperate-with-life moss green,
+// Frozen gas giant ice blue. Kept out of the UI accents on purpose.
+const NASA_WORLDS = {
+  '--sf-planet-hot': '#C62D1F',
+  '--sf-planet-ocean': '#105BD8',
+  '--sf-planet-moss': '#2E8540',
+  '--sf-planet-ice': '#00A6D2',
+};
+const lightBlock = PALETTE_CSS.slice(0, PALETTE_CSS.indexOf('body[data-ds-dark-theme]'));
+const wrongWorlds = Object.keys(NASA_WORLDS).filter(
+  (token) => !new RegExp(token + '\\s*:\\s*' + NASA_WORLDS[token], 'i').test(lightBlock)
+);
+ok('the planet tones are the NASA palette values', wrongWorlds.length === 0, wrongWorlds.join(', '));
+
 console.log('\n' + (failures === 0 ? 'PASS' : 'FAIL') + ' — ' + checks + ' checks, ' + failures + ' failure(s)');
 process.exit(failures === 0 ? 0 : 1);

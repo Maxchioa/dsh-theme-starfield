@@ -131,6 +131,12 @@
   --sf-glow:       #FFF5CC;
   --sf-alert:      #C82337;
 
+  /* NASA Web Design System: the orrery's worlds by thermal class and water. */
+  --sf-planet-hot:   #C62D1F;
+  --sf-planet-ocean: #105BD8;
+  --sf-planet-moss:  #2E8540;
+  --sf-planet-ice:   #00A6D2;
+
   --sf-cell-key:        rgba(31, 39, 50, 0.08);
   --sf-cell-key-strong: rgba(31, 39, 50, 0.16);
   --sf-cell-val:        rgba(31, 39, 50, 0.04);

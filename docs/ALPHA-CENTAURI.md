@@ -34,9 +34,19 @@ The orrery reads this table rather than a mood board:
 
 - **Orbit count** — four planets, so four rings. Olivas is the gas giant, so it is the
   largest body and the only ringed one.
-- **Tone from thermal class** — Bondar is Inferno, so it takes the hot accent; Gagarin
-  and Jemison are Temperate, so they take the two garden tones (brass and the ocean
-  navy); Olivas is Frozen, so it takes the grey.
+- **Tone from classification, in the NASA Web Design System palette** — the thermal
+  class and the water decide the colour, so four worlds read as four different things:
+
+  | body | classification | NASA token | value |
+  | --- | --- | --- | --- |
+  | Bondar | Inferno | `$color-secondary-dark` | `#C62D1F` |
+  | Gagarin | Temperate, biological water | `$color-green` | `#2E8540` |
+  | Jemison | Temperate, safe water | `$color-primary` | `#105BD8` |
+  | Olivas | Frozen gas giant | `$color-primary-alt-dark` | `#00A6D2` |
+
+  These are palette tokens of their own (`--sf-planet-hot` / `-moss` / `-ocean` /
+  `-ice`), not the UI accents: a hot planet and an orange link are not the same idea,
+  and borrowing one for the other is what made the earlier planets read as generic.
 - **Size from type and gravity** — the gas giant is largest; among the moons, Lovell at
   0.08 g is the smallest mark on the panel.
 - **Moon tone from composition** — rock and barren moons are `--sf-ink-2`, ice moons are

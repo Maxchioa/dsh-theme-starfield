@@ -570,8 +570,13 @@ The full table, and which of its facts drive the drawing, is in
 every settlement, from INARA. Note that the game’s Alpha Centauri is a single G2
 star, not the real-life triple system. Olivas is the gas giant, so it is the largest body and the one
 that carries the ring — the ring the orrery already drew for no reason now has one.
-Sizes follow that reading (3.2 / 3.8 / 5.2 / 6.8px), tones stay inside the panel's
-accents (brass, orange, navy, and the grey-blue of the gas giant), and the moons are
+Sizes follow that reading (3.2 / 4.2 / 5.2 / 6.8px), and the tones come from the **NASA
+Web Design System palette**, chosen by classification rather than by mood: Inferno takes
+`$color-secondary-dark` (#C62D1F), Temperate-with-biological-water takes
+`$color-green` (#2E8540), Temperate-with-safe-water takes `$color-primary` (#105BD8),
+and the Frozen gas giant takes `$color-primary-alt-dark` (#00A6D2). They are palette
+tokens of their own — `--sf-planet-hot`, `-moss`, `-ocean`, `-ice` — deliberately not the
+UI accents, because a hot world and an orange link are different ideas. The moons are
 1.3px dots on short sub-orbits outside their planet's ring.
 
 Moon periods are 6–15s, which is not Kepler — at ~19px of orbit the honest ratio would

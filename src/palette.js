@@ -264,6 +264,14 @@ const PALETTE_CSS = `
   --sf-glow:       #FFF5CC;
   --sf-alert:      #C82337;
 
+  /* The orrery's worlds, from the NASA Web Design System palette: thermal class and
+     water decide the colour. Deliberately separate from the UI accents - a hot planet
+     and an orange link are not the same idea. */
+  --sf-planet-hot:   #C62D1F; /* Inferno           - NASA secondary-dark    */
+  --sf-planet-ocean: #105BD8; /* Temperate, safe   - NASA primary          */
+  --sf-planet-moss:  #2E8540; /* Temperate, living - NASA green            */
+  --sf-planet-ice:   #00A6D2; /* Frozen gas giant  - NASA primary-alt-dark */
+
   --sf-cell-key:        rgba(31, 39, 50, 0.08);
   --sf-cell-key-strong: rgba(31, 39, 50, 0.16);
   --sf-cell-val:        rgba(31, 39, 50, 0.04);
@@ -331,6 +339,12 @@ body[data-ds-dark-theme] {
   --sf-accent:     #EE9A2C;
   --sf-ok:         #67D14A;
   --sf-alert:      #E0564B;
+
+  /* The same four worlds, lifted for a near-black ground. */
+  --sf-planet-hot:   #FF6B5A;
+  --sf-planet-ocean: #4C8DFF;
+  --sf-planet-moss:  #57B26C;
+  --sf-planet-ice:   #5FD3F0;
 
   --sf-cell-key:        rgba(226, 232, 240, 0.12);
   --sf-cell-key-strong: rgba(226, 232, 240, 0.20);

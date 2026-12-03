@@ -214,6 +214,11 @@ function createStarfield(canvas, options) {
     colors.ink = cssVar('--sf-ink', '#1F2732');
     colors.ink2 = cssVar('--sf-ink-2', '#4A5563');
     colors.ink3 = cssVar('--sf-ink-3', '#6E7885');
+    // The orrery's worlds: NASA Web Design System tones, by thermal class and water.
+    colors.planetHot = cssVar('--sf-planet-hot', '#C62D1F');
+    colors.planetOcean = cssVar('--sf-planet-ocean', '#105BD8');
+    colors.planetMoss = cssVar('--sf-planet-moss', '#2E8540');
+    colors.planetIce = cssVar('--sf-planet-ice', '#00A6D2');
     // The star at the orrery's centre: the reference's --sun-glow.
     colors.glow = cssVar('--sf-glow', '#FFF5CC');
     colors.line = cssVar('--sf-line-strong', 'rgba(226,232,240,0.2)');
@@ -602,7 +607,7 @@ function createStarfield(canvas, options) {
       gravity: 1.84,
       temperature: 'Inferno',
       size: 3.4,
-      tone: 'accent',
+      tone: 'planetHot',
       moons: [
         { name: 'Curbeam', type: 'Barren', tone: 'ink2', period: 7.5, phase: 0.6 },
         { name: 'Grissom', type: 'Barren', tone: 'ink2', period: 11.2, phase: 3.4 },
@@ -614,7 +619,7 @@ function createStarfield(canvas, options) {
       gravity: 0.89,
       temperature: 'Temperate',
       size: 4.2,
-      tone: 'ok',
+      tone: 'planetMoss',
       moons: [],
     },
     {
@@ -623,7 +628,7 @@ function createStarfield(canvas, options) {
       gravity: 0.91,
       temperature: 'Temperate',
       size: 5.2,
-      tone: 'route',
+      tone: 'planetOcean',
       moons: [{ name: 'Kurtz', type: 'Barren', tone: 'ink2', period: 9.4, phase: 1.8 }],
     },
     {
@@ -632,7 +637,7 @@ function createStarfield(canvas, options) {
       gravity: 1.34,
       temperature: 'Frozen',
       size: 6.8,
-      tone: 'ink2',
+      tone: 'planetIce',
       ringed: true,
       moons: [
         { name: 'Zamka', type: 'Rock', tone: 'ink2', period: 6.2, phase: 0.3 },
@@ -1331,6 +1336,7 @@ function createStarfield(canvas, options) {
           gravity: body.gravity,
           temperature: body.temperature,
           size: body.size,
+          tone: body.tone,
           ringed: !!body.ringed,
           moons: body.moons.length,
         };

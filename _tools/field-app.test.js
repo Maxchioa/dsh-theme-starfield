@@ -595,6 +595,12 @@ check('light: the planets carry their INARA types',
 check('light: the thermal classes are the system map\'s',
   bodies.map((b) => b.temperature).join(',') === 'Inferno,Temperate,Temperate,Frozen',
   bodies.map((b) => b.temperature).join(','));
+// The classification picks the colour: hot red, moss, ocean, ice - four distinct worlds,
+// none of them borrowing a UI accent.
+check('light: each world takes its NASA tone',
+  bodies.map((b) => b.tone).join(',') === 'planetHot,planetMoss,planetOcean,planetIce',
+  bodies.map((b) => b.tone).join(','));
+
 check('light: gravity follows the record',
   bodies.map((b) => b.gravity).join(',') === '1.84,0.89,0.91,1.34',
   bodies.map((b) => b.gravity).join(','));
