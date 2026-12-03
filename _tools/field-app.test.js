@@ -527,6 +527,7 @@ check('light: every orbit is dashed at 5px on, 5px off',
   light.ctxStub._dashes.some((p) => p.length === 2 && p[0] === 5 && p[1] === 5),
   JSON.stringify(light.ctxStub._dashes));
 
+
 // The sweep is a fan of large arcs; the planets are small filled dots. Both exist,
 // and the planets are few — this is an instrument, not a star field.
 const wedges = frame0.fills.filter((f) => f.r > 100);
@@ -545,6 +546,24 @@ check('light: the planets are drawn', planets.length === 4, planets.length + ' p
 // on short orbits around their planet, so they are the small fills.
 const moons = frame0.fills.filter((f) => f.r < 2);
 check('light: the moons are drawn', moons.length === 8, moons.length + ' moons');
+
+// A planet's moons must not sit on one ring: the radii are staggered by 0.6 of the
+// planet's size, so consecutive moons are always more than a dot apart whatever their
+// angles happen to be.
+const moonGaps = [];
+for (const planet of planets) {
+  const around = frame0.fills.filter(
+    (f) => f.r < 2 && Math.hypot(f.x - planet.x, f.y - planet.y) < planet.r * 8
+  );
+  const radii = around
+    .map((f) => Math.hypot(f.x - planet.x, f.y - planet.y))
+    .sort((a, b) => a - b);
+  for (let i = 1; i < radii.length; i += 1) moonGaps.push(radii[i] - radii[i - 1]);
+}
+check('light: a planet\'s moons ride separate rings',
+  moonGaps.length >= 5 && moonGaps.every((gap) => gap > 2.4),
+  'gaps ' + moonGaps.map((g) => g.toFixed(1)).join(','));
+
 
 // ...and the planet's ring is a plain circle centred on its own planet: it was a
 // rotated ellipse, which read as a body tilted out of a top-down plot.

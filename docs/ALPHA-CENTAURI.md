@@ -52,5 +52,9 @@ The orrery reads this table rather than a mood board:
 - **Moon tone from composition** — rock and barren moons are `--sf-ink-2`, ice moons are
   the paler `--sf-ink-3`, so Olivas's five read as two kinds of body.
 
+Moons ride **one ring each** — 0.6× the planet’s size apart, with a 3.4px floor —
+so a planet’s moons never sit on top of each other whatever their angles. Their
+periods rise with the ring, so the outer ones also move slower.
+
 Moon periods (6–15s) are the one place the drawing overrides physics: at ~19px of orbit
 an honest ratio would not be visible.

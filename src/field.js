@@ -649,8 +649,9 @@ function createStarfield(canvas, options) {
     },
   ];
 
-  /** Moon radius in CSS px. */
+  /** Moon radius in CSS px, and the least space between two moons' rings. */
   var MOON_RADIUS = 1.3;
+  var MOON_RING_GAP = 3.4;
   /** The centre star's radius, as a fraction of the orrery radius. */
   var STAR_RADIUS_RATIO = 0.055;
 
@@ -897,16 +898,20 @@ function createStarfield(canvas, options) {
       ctx2d.arc(x, y, body.size, 0, TAU);
       ctx2d.fill();
 
-      // The moons: outside the ring, on short orbits of their own.
+      // The moons: outside the ring, one ring each. A single radius put them on top of
+      // each other; 0.6 of the planet's size between rings is more than a 2.6px dot,
+      // and the periods already rise with the index, so the outer moons also move
+      // slower.
       var moonOrbit = body.size * 2.9;
       for (var m = 0; m < body.moons.length; m += 1) {
         var moon = body.moons[m];
         var moonAngle = (t / moon.period) * TAU + moon.phase;
+        var moonRing = moonOrbit + Math.max(body.size * 0.6, MOON_RING_GAP) * m;
         ctx2d.fillStyle = colors[moon.tone];
         ctx2d.beginPath();
         ctx2d.arc(
-          x + Math.cos(moonAngle) * moonOrbit,
-          y + Math.sin(moonAngle) * moonOrbit,
+          x + Math.cos(moonAngle) * moonRing,
+          y + Math.sin(moonAngle) * moonRing,
           MOON_RADIUS,
           0,
           TAU

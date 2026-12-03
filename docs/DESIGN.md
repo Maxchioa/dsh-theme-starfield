@@ -577,7 +577,9 @@ Web Design System palette**, chosen by classification rather than by mood: Infer
 and the Frozen gas giant takes `$color-primary-alt-dark` (#00A6D2). They are palette
 tokens of their own — `--sf-planet-hot`, `-moss`, `-ocean`, `-ice` — deliberately not the
 UI accents, because a hot world and an orange link are different ideas. The moons are
-1.3px dots on short sub-orbits outside their planet's ring.
+1.3px dots, one ring each: 0.6× the planet’s size apart with a 3.4px floor, so a
+planet’s moons never overlap whatever their angles, and their periods rise with the
+ring so the outer ones move slower.
 
 Moon periods are 6–15s, which is not Kepler — at ~19px of orbit the honest ratio would
 be invisible. The planets keep Kepler, because there the spread of orbit radii is wide
