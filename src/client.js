@@ -172,25 +172,46 @@ function biggestBox(selector) {
 }
 
 function measureFrame() {
-  // 1. the layout's centre column: the pane itself, on every tab, independent of what
-  //    the tab happens to render.
-  var centre = biggestBox(CENTRE_COLUMN_SELECTOR);
-  if (centre) return frameFrom(centre);
-
-  // 2. the sidebar: the pane is everything to its right.
-  var sidebar = biggestBox(SIDEBAR_SELECTOR);
-  if (sidebar) {
-    var paneLeft = sidebar.left + sidebar.width;
-    return frameFrom({ left: paneLeft, width: Math.max(1, window.innerWidth - paneLeft) });
+  // The pane's horizontal box, best source first:
+  //   1. the layout's centre column - exists on every tab
+  //   2. the sidebar - the pane is everything to its right
+  //   3. the composer, then the prose - chat only
+  var column = biggestBox(CENTRE_COLUMN_SELECTOR);
+  if (!column) {
+    var sidebar = biggestBox(SIDEBAR_SELECTOR);
+    if (sidebar) {
+      var paneLeft = sidebar.left + sidebar.width;
+      column = { left: paneLeft, width: Math.max(1, window.innerWidth - paneLeft) };
+    }
   }
-
-  // 3. chat-only fallbacks.
   var composer = boxOf(document.querySelectorAll(COMPOSER_SELECTOR));
   var prose = proseBoxes();
-  var column = composer || (prose.length ? boxOf(prose) : null);
+  if (!column) column = composer || (prose.length ? boxOf(prose) : null);
   if (!column) return null;
 
-  return frameFrom(column);
+  // The plate's vertical extent: below the header, above the composer. The reticles
+  // frame that box, so they land on visible plate rather than under the chrome. No
+  // transcript (the plugins and automation tabs) means nothing to measure the top
+  // against, so a nominal header inset stands in.
+  var HEADER_INSET = 56;
+  var contentBottom = composer ? composer.top : window.innerHeight;
+  var contentTop = HEADER_INSET;
+  for (var p = 0; p < prose.length; p += 1) {
+    // The composer's own stack is in PROSE_SELECTOR and spans the whole column, so a box
+    // that reaches the composer is chrome, not prose.
+    if (prose[p].top + prose[p].height > contentBottom) continue;
+    if (prose[p].top < contentTop) contentTop = prose[p].top;
+  }
+  if (!(contentBottom > contentTop + 80)) {
+    contentTop = HEADER_INSET;
+    contentBottom = window.innerHeight - 24;
+  }
+  if (!(contentTop > 0)) contentTop = HEADER_INSET;
+
+  var framed = frameFrom(column);
+  framed.top = contentTop;
+  framed.height = contentBottom - contentTop;
+  return framed;
 }
 
 /**

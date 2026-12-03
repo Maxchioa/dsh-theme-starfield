@@ -712,15 +712,22 @@ function createStarfield(canvas, options) {
    * one gesture that says "instrument" without a single extra pixel of chrome.
    */
   function drawReticles(ctx) {
+    // The plate's corners, not the window's: the sidebar covers the window's left edge,
+    // the tab header covers its top, and the composer covers its bottom. The frame
+    // carries the visible box, so all four reticles land on plate.
+    var frame = state.frame;
+    var left = frame && frame.width > 0 ? frame.left : 0;
+    var right = frame && frame.width > 0 ? frame.left + frame.width : state.width;
+    var top = frame && frame.width > 0 ? frame.top : 0;
+    var bottom = frame && frame.width > 0 ? frame.top + frame.height : state.height;
+
     var arm = 18;
     var inset = 16;
-    var w = state.width;
-    var h = state.height;
     var corners = [
-      [inset, inset, 1, 1],
-      [w - inset, inset, -1, 1],
-      [inset, h - inset, 1, -1],
-      [w - inset, h - inset, -1, -1],
+      [left + inset, top + inset, 1, 1],
+      [right - inset, top + inset, -1, 1],
+      [left + inset, bottom - inset, 1, -1],
+      [right - inset, bottom - inset, -1, -1],
     ];
     ctx.strokeStyle = colors.accent;
     ctx.lineWidth = 1.5;

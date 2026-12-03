@@ -405,6 +405,15 @@ node _tools/boot.test.js</code></pre>
     if (mock) mock.style.visibility = 'hidden';
   }
 
+  // ?frame=1 puts the measured frame in the document title, so a headless
+  // --dump-dom can report what the layout measurement actually produced.
+  if (params.get('frame') === '1') {
+    window.setTimeout(function () {
+      var f = window.__dshThemeStarfield && window.__dshThemeStarfield.field;
+      document.title = 'frame ' + JSON.stringify(f && typeof f.frame === 'function' ? f.frame() : null);
+    }, 600);
+  }
+
   if (tab === 'app') {
     var at = params.get('t');
     var field = window.__dshThemeStarfield && window.__dshThemeStarfield.field;

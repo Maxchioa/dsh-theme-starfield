@@ -669,6 +669,22 @@ check('light: the orrery centres on the chat pane',
   framedWedges.every((w) => Math.abs(w.x - 960) < 1 && Math.abs(w.y - 500) < 1),
   JSON.stringify(framedWedges.slice(0, 2).map((w) => [w.x, w.y])));
 // The sweep runs 12% past the outermost ring, which is the widest thing drawn.
+// The reticles used to sit 16px inside the *window* corners, so three of them were
+// covered - sidebar on the left, tab header on top, composer along the bottom. They now
+// frame the plate: four corners, two arms each, all inside the pane box.
+const reticleArms = framedFrame.strokes.filter((s) => {
+  const length = Math.hypot(s.points[1].x - s.points[0].x, s.points[1].y - s.points[0].y);
+  return Math.abs(length - 18) < 0.6;
+});
+check('light: the reticles are four corners of two arms', reticleArms.length === 8,
+  reticleArms.length + ' arms');
+check('light: every reticle sits inside the pane',
+  reticleArms.every((s) => s.points.every((pt) => pt.x >= 600 && pt.x <= 1320)),
+  JSON.stringify(reticleArms.slice(0, 2).map((s) => s.points)));
+check('light: reticles stay off the header and the composer',
+  reticleArms.every((s) => s.points.every((pt) => pt.y >= 40 && pt.y <= 940)),
+  JSON.stringify(reticleArms.slice(0, 2).map((s) => s.points)));
+
 check('light: the orrery is sized to the pane',
   framedWedges.every((w) => w.r <= 720 * 0.56 * 1.12 + 1),
   'sweep radius ' + (framedWedges[0] && framedWedges[0].r) + ' for a 720px pane');

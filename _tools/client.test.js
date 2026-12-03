@@ -305,6 +305,12 @@ ok('the pane is measured from the composer', frame && frame.left === 500 && fram
 // The centre is fixed: midline horizontally, mid-height vertically. An "open band"
 // measurement was tried and reverted - it sat near the composer in a long
 // conversation and moved with the transcript on every scroll.
+// The frame also carries the plate's vertical extent, which the reticles need: below the
+// header, above the composer. Without it they sat on the window's corners and three were
+// covered.
+ok('the frame carries the plate extent',
+  frame && frame.top === 56 && frame.height > 100, JSON.stringify(frame));
+
 ok('the centre is the pane midline and mid-height',
   frame && frame.centreX === 880 && frame.centreY === 500, JSON.stringify(frame));
 

@@ -194,8 +194,10 @@ Facts established while packaging (all verified in the shipped code):
     **The frame is re-measured, not cached:** the client passes a frame *provider*,
     which the engine re-reads inside its own resize path, and the client also
     refreshes on window resize and on a ResizeObserver over #root + body (collapsing
-    the sidebar moves the pane with no resize event at all). Reticles stay on the
-    window corners: they are the panel's bezel, the orrery is the instrument on it.
+    the sidebar moves the pane with no resize event at all). Reticles frame the PLATE, not the window: the frame carries the visible box (below the
+    tab header, above the composer) and all four are cut 16px inside it. On the window
+    corners three were covered - sidebar, header, composer - and only the bottom-right
+    ever showed.
     Rings are dashed at a fixed 5px pitch (5px dash, 5px gap, whatever the radius -
     counting dashes from the radius keeps the angles even and coarsens the outer rings);
     planets run 2.6-6.0px,
