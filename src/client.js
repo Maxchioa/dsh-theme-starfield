@@ -106,6 +106,9 @@ function mergeBands(rects) {
 var CENTRE_COLUMN_SELECTOR = '[class*="centerCol"]';
 var SIDEBAR_SELECTOR = '[class*="sidebarCol"]';
 
+/** The conversation view's tab row: the plate starts below it. */
+var TAB_SELECTOR = '[role="tablist"]';
+
 /** The composer: it spans the reading column and never scrolls away. */
 var COMPOSER_SELECTOR = '#root [class*="composerSeat"], #root [class*="composerStack"]';
 
@@ -194,20 +197,17 @@ function measureFrame() {
   // transcript (the plugins and automation tabs) means nothing to measure the top
   // against, so a nominal header inset stands in.
   var HEADER_INSET = 56;
-  // The plate runs from the first real prose block - below the tab row - to the pane's
-  // bottom edge. The composer is a centred card, narrower than the pane, so the bottom
-  // corners are clear even though it sits there.
   var contentBottom = window.innerHeight;
-  var contentTop = -1;
-  for (var p = 0; p < prose.length; p += 1) {
-    // The composer's own stack is in PROSE_SELECTOR and spans the whole column, so a box
-    // that reaches the bottom of the pane is chrome, not prose.
-    if (prose[p].top + prose[p].height > contentBottom - 40) continue;
-    if (contentTop < 0 || prose[p].top < contentTop) contentTop = prose[p].top;
-  }
-  // Nothing measurable (plugins, automation): a nominal header inset keeps the reticles
-  // clear of the tab row.
-  if (contentTop <= 0) contentTop = HEADER_INSET;
+
+  // The plate starts below the conversation view's tab row. The row is structural and
+  // fixed - unlike the transcript, which scrolls - so the reticles stay put while reading.
+  var tabRow = biggestBox(TAB_SELECTOR);
+  var contentTop = tabRow
+    ? tabRow.top + tabRow.height + 10
+    : HEADER_INSET;
+
+  // Sanity: a tab row mid-screen (a drawer, a modal) is not this plate's top.
+  if (!(contentTop > 0) || contentTop > contentBottom / 2) contentTop = HEADER_INSET;
   if (!(contentBottom > contentTop + 80)) {
     contentTop = HEADER_INSET;
     contentBottom = window.innerHeight;

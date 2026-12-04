@@ -71,6 +71,29 @@
     height: 100%;
     min-height: 0;
   }
+  /* The conversation view's tab row: DSH's own `role="tablist"`, which the reticles
+     measure the plate's top against. */
+  ._Tx_tabRow {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding: 8px 32px 0;
+    border-bottom: 1px solid var(--dsw-alias-border-l2);
+  }
+  ._Tx_tabRow span {
+    font-family: var(--sf-font-display, "Bahnschrift"), "Segoe UI", sans-serif;
+    font-stretch: 88%;
+    font-size: 10px;
+    letter-spacing: var(--sf-tracking-label, .17em);
+    text-transform: uppercase;
+    color: var(--dsw-alias-label-secondary);
+    padding: 4px 0 7px;
+  }
+  ._Tx_tabRow span[aria-selected='true'] {
+    color: var(--dsw-alias-label-primary);
+    box-shadow: inset 0 -2px 0 var(--dsw-alias-label-primary);
+  }
+
   ._Tx_transcript { flex: 1; overflow: auto; padding: 36px 32px 20px; min-height: 0; }
   ._Mk_markdown { max-width: 700px; margin: 0 auto; color: var(--dsw-alias-label-primary); }
   ._Mk_markdown p { margin: 0 0 14px; font-size: 14px; line-height: 1.62; }
@@ -289,6 +312,11 @@
 
       <div class="_Hx1_centerCol">
         <div class="Dc7zOa_root">
+          <div class="_Tx_tabRow" role="tablist">
+            <span role="tab" aria-selected="true">Chat</span>
+            <span role="tab" aria-selected="false">Trajectory</span>
+            <span role="tab" aria-selected="false">Files</span>
+          </div>
           <div class="_Tx_transcript">
             <article class="_Mk_markdown">
               <p>The star map is the dark surface: near-black deep blue, crisp dots, cyan route lines and a loose plus-mark grid. The dataslate is the light one: matte gray-lavender paper with slate ink, mid-gray plates and a dark primary block.</p>

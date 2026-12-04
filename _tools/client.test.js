@@ -86,6 +86,11 @@ const rootNode = makeElement('div');
 // left/width of the first block in each group).
 // The layout's own columns. `AppFrame.module.css` generates `BynINW_centerCol`, so the
 // class is matched by its suffix; the centre column exists on every tab.
+// The conversation view's tab row: the plate starts below it. It is structural and
+// fixed, unlike the transcript - which is why the reticles no longer travel on scroll.
+const tabListNode = {
+  getBoundingClientRect: () => ({ left: 300, top: 40, width: 1000, height: 56 }),
+};
 let centreColumnNode = null;
 let sidebarNode = null;
 const composerNode = {
@@ -137,6 +142,7 @@ const document = {
   },
   querySelectorAll(selector) {
     if (/centerCol/.test(selector)) return centreColumnNode ? [centreColumnNode] : [];
+    if (/tablist/.test(selector)) return [tabListNode];
     if (/sidebarCol/.test(selector)) return sidebarNode ? [sidebarNode] : [];
     // The prose list is broader than the composer list and *contains* the composer
     // selector, so route on the prose entries first: this is what lets the tests
@@ -309,7 +315,7 @@ ok('the pane is measured from the composer', frame && frame.left === 500 && fram
 // header, above the composer. Without it they sat on the window's corners and three were
 // covered.
 ok('the frame carries the plate extent',
-  frame && frame.top === 120 && frame.height === 880, JSON.stringify(frame));
+  frame && frame.top === 106 && frame.height === 894, JSON.stringify(frame));
 
 ok('the centre is the pane midline and mid-height',
   frame && frame.centreX === 880 && frame.centreY === 500, JSON.stringify(frame));
